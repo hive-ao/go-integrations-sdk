@@ -90,6 +90,7 @@ go-dooray-agent가 지금 처리하는 웹훅은 GitLab → agent 방향뿐이�
 - 소비 프로젝트의 committed go.mod에는 원격 태그 버전을 `require`한다.
 - 로컬 개발 중에는 `go-integrations-sdk`와 소비 프로젝트(go-dooray-cli, go-dooray-hub, go-gitlab-cli)가 같은 상위 디렉터리(`devtools/`)의 형제 폴더라는 점을 이용해 `go.work`로 로컬 경로를 오버레이한다. 이 오버레이용 `go.work`는 개인 개발 환경 전용이며 커밋하지 않는다(이 저장소 자신의 `go.work`와는 별개 — "저장소 구조" 참고).
 - private GitLab이므로 `GOPRIVATE=gitlab.frefins.link/*`가 로컬 env와 CI 변수 양쪽에 필요하다. git 인증은 로컬은 기존 HTTPS + macOS Keychain 자격증명을 그대로 사용한다(이미 push/fetch가 인증 프롬프트 없이 동작 확인, 2026-07-09) — 별도 SSH `insteadOf` 재작성은 불필요. CI는 로컬 Keychain을 쓸 수 없으므로 deploy token 기반 `insteadOf`를 사용한다.
+- 이 저장소 자신의 CI(`.gitlab-ci.yml`, 2026-07-09 신설)는 소비 프로젝트들과 달리 `before_script`(GOPRIVATE·deploy token)가 없다 — `pkg/dooray`는 외부 의존성이 없고 `pkg/gitlab`은 공개 저장소인 `github.com/xanzy/go-gitlab`만 의존해서, 이 저장소 자체가 다른 `gitlab.frefins.link/*` private 모듈을 참조하지 않기 때문이다. `make vet`/`make test`/`make build`(둘 다 `pkg/dooray`, `pkg/gitlab`을 순회)를 그대로 실행한다.
 
 ## 현재 구현 한계
 
