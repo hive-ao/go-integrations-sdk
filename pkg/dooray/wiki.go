@@ -174,14 +174,3 @@ func (c *Client) GetWikiPage(pageID string) (*WikiPageDetail, error) {
 	r := resp.Result
 	return &WikiPageDetail{ID: r.ID, WikiID: r.WikiID, ParentPageID: r.ParentPageID, Subject: r.Subject, Body: r.Body.Content, Root: r.Root}, nil
 }
-
-// DeleteWikiPage permanently deletes a wiki page. Dooray has no undo/trash
-// for this operation.
-func (c *Client) DeleteWikiPage(wikiID, pageID string) error {
-	u := c.host + "/wiki/v1/wikis/" + wikiID + "/pages/" + pageID
-	_, err := c.delete(u)
-	if err != nil {
-		return fmt.Errorf("delete wiki page: %w", err)
-	}
-	return nil
-}
