@@ -2,7 +2,7 @@
 
 ## 배경 및 제약
 
-- `go-dooray-cli`와 `go-dooray-hub`(agent)가 Dooray API 클라이언트(Client, task, messenger, admin)를 각자 독립적으로 구현하면서 상당 부분이 중복되었다. 두 프로젝트 모두 사내 GitLab(`gitlab.frefins.link`)에서 운영되는 별도 저장소다.
+- `go-dooray-cli`와 `go-dooray-hub`(agent)가 Dooray API 클라이언트(Client, task, messenger, admin)를 각자 독립적으로 구현하면서 상당 부분이 중복되었다. `go-gitlab-cli`와 agent도 마찬가지로 GitLab API 연동을 각자 구현했다 — 다만 방식이 달랐다: go-gitlab-cli는 공식 라이브러리 `github.com/xanzy/go-gitlab` 위에 얇은 헬퍼(`internal/api`, 1140줄)를 얹었고, agent는 `net/http`로 직접 손으로 구현했다(`internal/gitlabapi`). 세 프로젝트 모두 사내 GitLab(`gitlab.frefins.link`)에서 운영되는 별도 저장소다.
 - 사내 GitLab은 `proxy.golang.org` / `sum.golang.org` 같은 공개 Go module proxy·checksum DB를 사용할 수 없다. 소비 프로젝트(cli, agent)에서 이 SDK를 받으려면 `GOPRIVATE=gitlab.frefins.link/*` 설정과 git 인증(SSH `insteadOf` 재작성 또는 CI 토큰)이 필요하다.
 - dooray 외에 gitlab, 향후 grafana/loki 등 통합 대상이 늘어날 가능성이 있어, 단일 모듈이 아닌 **멀티 모듈 모노레포**로 구성한다. `go-mcp-server`의 `pkg/<lib>`(독립 go.mod) 패턴을 그대로 준용한다.
 - `go-mcp-server`는 services와 pkg가 한 저장소 안에 있어 committed relative `replace`가 가능했지만, 이 SDK의 소비자(cli, agent)는 **별도 저장소**이므로 그 방식을 쓸 수 없다. 대신:
@@ -30,8 +30,8 @@ go-integrations-sdk/
 
 | 패키지 | 역할 | 상태 |
 |---|---|---|
-| pkg/dooray | Dooray 업무·메신저·멤버·조직·위키·어드민 API 클라이언트 | 이관 완료 (`go build`/`go vet` 통과) |
-| pkg/gitlab | GitLab API 클라이언트(멤버·이벤트·프로젝트 조회) + 웹훅 이벤트 타입 | 이관 완료 (현재 2번째 소비자 없음 — 향후 재사용 대비) |
+| pkg/dooray | Dooray 업무·메신저·멤버·조직·위키·어드민 API 클라이언트. 외부 의존성 없음(순수 표준 라이브러리) | 이관 완료 (`go build`/`go vet` 통과) |
+| pkg/gitlab | `xanzy/go-gitlab` 기반 GitLab API 헬퍼(프로젝트·그룹·MR·댓글·discussion·파일·브랜치 보호·웹훅·사용자 이벤트) | 이관 완료 (`go build`/`go vet` 통과). 소비자 후보: go-gitlab-cli, go-dooray-hub(agent) |
 
 cli/agent 쪽 go.mod 전환(이 SDK를 실제로 import하도록 바꾸는 작업)은 아직 하지 않았다 — 이 저장소 안의 코드만 완성된 상태다.
 
@@ -58,31 +58,43 @@ agent의 `internal/dooray/task.go`가 쓰던 `postNumberFrom`/`postNumberTo` 쿼
 
 ### pkg/gitlab
 
-| 파일 | 출처 | 비고 |
-|---|---|---|
-| client.go | agent `internal/gitlabapi/client.go` (206줄) — 멤버 조회, 이벤트 조회, 프로젝트 조회 | 그대로 이관 |
-| event.go | agent `internal/gitlab/event.go` (128줄) — 웹훅 이벤트 타입(Push/MR/Pipeline/Note/Issue) | 그대로 이관. 웹훅 수신·검증 로직(`internal/webhook`)은 agent 고유 기능이므로 SDK에 포함하지 않고 이벤트 타입만 가져온다 |
+처음엔 agent의 손수-구현 GitLab 클라이언트(`internal/gitlabapi`, `net/http` 기반)만 이관했으나, go-gitlab-cli가 이미 `xanzy/go-gitlab` 위에 훨씬 넓은 기능(1140줄)을 구현해 프로덕션에서 검증받은 상태임을 확인하고 **`pkg/gitlab` 전체를 xanzy/go-gitlab 기반으로 다시 작성**했다(사용자 확인, 2026-07-09). agent의 손수-구현 버전(client.go, 웹훅 이벤트 타입 event.go)은 폐기했다.
 
-cli는 GitLab 연동이 없어 이 패키지의 현재 소비자는 agent뿐이다. 향후 다른 사내 도구가 GitLab 연동을 필요로 할 때를 대비해 미리 분리한다.
+| 파일 | 출처 | 병합 결과 |
+|---|---|---|
+| client.go | go-gitlab-cli `internal/api/client.go` | `NewClient(host, token, timeoutSeconds) (*gitlab.Client, error)` 그대로 이관 |
+| group.go | go-gitlab-cli `internal/api/group.go`(`ListGroups`/`CreateGroup`/`UpdateGroup`) | 그대로 이관. `resolveGroupID`를 이 파일로 이동(project.go와 공유), **캐싱은 제거**(아래 참고). agent의 `FetchGroupMembers`(`/groups/:id/members/all`)를 `GroupsService.ListAllGroupMembers`로 재작성해 추가 |
+| project.go | go-gitlab-cli `internal/api/project.go`(`ListProjects`/`GetProject`/`CreateProject`/`UpdateProject`/`MoveProject`) | `GetProject`의 `pid` 파라미터를 `any`로 일반화해 cli의 path 기반 조회와 agent의 숫자 ID 기반 조회(`FetchProject`)를 하나로 통합. agent의 `FetchProject`/`ProjectInfo`는 폐기 |
+| user.go | go-gitlab-cli `internal/api/user.go`(`ResolveUserID`) | **캐싱 제거**(아래 참고). agent의 `FindUserByEmail`을 `UsersService.ListUsers(Search:)`로 재작성해 추가 |
+| events.go (신규) | agent `internal/gitlabapi`의 `FetchUserEvents` | `UsersService.ListUserContributionEvents`로 재작성 — agent가 쓰던 `GET /users/:id/events`와 정확히 같은 엔드포인트를 xanzy가 감싸고 있어 그대로 대응됨. 반환 타입도 xanzy의 `*gitlab.ContributionEvent`를 그대로 씀 |
+| mr.go / comment.go / discussion.go / file.go / protected_branch.go / webhook.go | go-gitlab-cli `internal/api/*.go` | 거의 그대로 이관. `DeleteComment`(comment.go), `DeleteDiscussion`(discussion.go)는 삭제 미제공 정책에 따라 제외 |
+
+**웹훅 이벤트 파싱**: agent가 손수 만든 `Project`/`PushEvent`/`MergeRequestEvent` 등(구 `event.go`)은 전부 폐기했다 — `xanzy/go-gitlab`이 이미 `PushEvent`/`MergeEvent`/`PipelineEvent`/`IssueEvent`/`WikiPageEvent` 등과 `EventType` 상수, `gitlab.ParseWebhook`/`gitlab.ParseHook` 디스패처를 제공하므로 agent는 이 SDK 전환 시 xanzy의 타입을 직접 쓰면 된다.
+
+**캐싱 제거**: go-gitlab-cli의 `ResolveUserID`/`resolveGroupID`는 원래 `internal/cache`(로컬 파일 캐시, go-gitlab-cli 전용 패키지)에 의존했다. SDK가 특정 소비 프로젝트의 캐시 구현에 의존할 수 없으므로, SDK 버전은 캐싱 없이 매번 API를 호출한다. go-gitlab-cli가 이 SDK로 전환할 때는 자신의 `internal/cache`로 SDK 호출을 감싸는 얇은 래퍼를 유지해야 한다(캐싱 자체를 잃으면 안 됨 — 조회 성능에 영향).
+
+**의존성 경고**: `github.com/xanzy/go-gitlab`은 deprecated 상태이며 공식적으로 `gitlab.com/gitlab-org/api/client-go`로 이전을 권고한다. go-gitlab-cli가 이미 xanzy 버전(v0.108.0)에 고정되어 있어 이 SDK도 동일 버전으로 맞췄다 — 마이그레이션은 go-gitlab-cli와 SDK가 함께 진행해야 하는 별도 작업으로 남겨둔다.
 
 ## 설치·버전 전략
 
-- `pkg/dooray`, `pkg/gitlab`은 각각 독립 go.mod → 독립 버전 태그(`pkg/dooray/vX.Y.Z`, `pkg/gitlab/vX.Y.Z`)로 관리한다. 소비 프로젝트는 필요한 서브모듈만 받는다 (cli는 `pkg/dooray`만, agent는 둘 다).
+- `pkg/dooray`, `pkg/gitlab`은 각각 독립 go.mod → 독립 버전 태그(`pkg/dooray/vX.Y.Z`, `pkg/gitlab/vX.Y.Z`)로 관리한다. 소비 프로젝트는 필요한 서브모듈만 받는다 (go-dooray-cli는 `pkg/dooray`만, go-dooray-hub(agent)는 둘 다, go-gitlab-cli는 `pkg/gitlab`만).
 - 소비 프로젝트의 committed go.mod에는 원격 태그 버전을 `require`한다.
-- 로컬 개발 중에는 `go-integrations-sdk`, `go-dooray-cli`, `go-dooray-agent`가 같은 상위 디렉터리(`devtools/`)의 형제 폴더라는 점을 이용해 `go.work`로 로컬 경로를 오버레이한다. `go.work`는 개인 개발 환경 전용이며 커밋하지 않는다.
+- 로컬 개발 중에는 `go-integrations-sdk`와 소비 프로젝트(go-dooray-cli, go-dooray-hub, go-gitlab-cli)가 같은 상위 디렉터리(`devtools/`)의 형제 폴더라는 점을 이용해 `go.work`로 로컬 경로를 오버레이한다. 이 오버레이용 `go.work`는 개인 개발 환경 전용이며 커밋하지 않는다(이 저장소 자신의 `go.work`와는 별개 — "저장소 구조" 참고).
 - private GitLab이므로 `GOPRIVATE=gitlab.frefins.link/*`가 로컬 env와 CI 변수 양쪽에 필요하다. git 인증은 로컬은 SSH `insteadOf` 재작성, CI는 deploy token 기반 `insteadOf`를 사용한다.
 
 ## 현재 구현 한계
 
-- `pkg/dooray`, `pkg/gitlab` 코드 이관과 `go build`/`go vet` 검증까지 완료했다. 버전 태그는 아직 찍지 않았다.
-- 소비 프로젝트(cli, agent) 쪽 go.mod 전환·`internal/dooray`/`internal/gitlabapi`/`internal/gitlab`/`internal/adminapi` 등 기존 코드 제거는 아직 하지 않았다 — 각 프로젝트에서 별도로 진행한다.
-- 그 전환 작업 때, agent 쪽 호출부가 폐기된 메서드(`FetchProject`→`GetProject`, `FetchProjectTags`→`FetchAllProjectTags`, `CreateTask`→`CreatePost`, `PostComment`→`CreatePostComment`, `FetchChannels`→`ListMessengerChannels`, `SendDM`/구`SendChannelMessage`→`SendDirectMessage`/신`SendChannelMessage`)를 새 이름으로 바꿔야 한다(위 "이관 대상 매핑" 표 참고).
+- `pkg/dooray`, `pkg/gitlab` 코드 이관과 `go build`/`go vet`/`go test` 검증까지 완료했다. 버전 태그는 아직 찍지 않았다.
+- 소비 프로젝트(go-dooray-cli, go-dooray-hub, go-gitlab-cli) 쪽 go.mod 전환·기존 코드(`internal/dooray`, `internal/gitlabapi`, `internal/gitlab`, `internal/adminapi`, go-gitlab-cli의 `internal/api`) 제거는 아직 하지 않았다 — 각 프로젝트에서 별도로 진행한다.
+- 그 전환 작업 때 반영해야 할 것:
+  - go-dooray-agent: 폐기된 Dooray 메서드(`FetchProject`→`GetProject`, `FetchProjectTags`→`FetchAllProjectTags`, `CreateTask`→`CreatePost`, `PostComment`→`CreatePostComment`, `FetchChannels`→`ListMessengerChannels`, `SendDM`/구`SendChannelMessage`→`SendDirectMessage`/신`SendChannelMessage`)를 새 이름으로 변경. GitLab 쪽도 손수-구현 타입(`internal/gitlabapi.User` 등)을 xanzy 타입으로 교체하고, 웹훅 핸들러(`internal/webhook`)를 xanzy의 `ParseWebhook`/`PushEvent` 등으로 교체.
+  - go-gitlab-cli: `internal/api`를 `pkg/gitlab` 호출로 교체. `ResolveUserID`/`resolveGroupID`의 캐싱을 SDK 밖(자신의 `internal/cache`로 SDK 호출을 감싸는 방식)으로 유지. `DeleteComment`/`DeleteDiscussion`을 쓰던 `comment/delete.go`/`discussion/delete.go` 커맨드는 SDK가 제공하지 않으므로 별도 처리 필요(CLI 자체에서 xanzy를 직접 호출하도록 남기거나, 삭제 커맨드 자체를 재검토).
 
 ## 비자명한 설계 결정
 
 - `doHTTP`를 공유 헬퍼로 유지하는 이유: `AdminClient`가 일반 `Client`와 다른 host/token을 쓰지만 응답 처리(>=400 응답을 `APIError`로 변환)는 동일해야 하기 때문이다 (cli `client.go` 기존 주석 근거).
 - pacing은 opt-in이어야 한다: cli는 대화형 단발 명령 실행이라 페이싱이 불필요하고, agent는 메신저 대량 발송 시에만 필요하다. 기본값 off, `WithSendPacing` 류의 옵션으로만 활성화한다.
-- `pkg/gitlab`은 지금 당장 2번째 소비자가 없지만, 사용자 판단으로 향후 재사용을 대비해 미리 분리해두기로 했다.
+- `pkg/gitlab`은 xanzy/go-gitlab 기반으로 만들기로 했다: go-gitlab-cli가 이미 이 라이브러리로 1140줄의 검증된 기능을 갖고 있어서, agent 방식(손수 구현)으로 통일하려면 go-gitlab-cli를 통째로 재작성해야 하는 반면, xanzy 기반으로 통일하면 go-gitlab-cli는 거의 그대로 옮기고 agent의 4개 메서드만 재작성하면 되기 때문이다(사용자 확인, 2026-07-09).
 - **삭제(Delete) 기능은 제공하지 않는다** — 이 저장소 고유의 지침(`CLAUDE.md` 참고). cli에서 이관했던 `DeletePostComment`/`DeleteWikiPage`/`DeleteWikiComment`와 그 기반이던 `client.go`의 `delete` 헬퍼를 제거했다. 삭제가 필요한 소비 프로젝트는 자체적으로 처리한다.
 
 ## 공유 표준
@@ -90,3 +102,5 @@ cli는 GitLab 연동이 없어 이 패키지의 현재 소비자는 agent뿐이�
 - 각 `pkg/<name>`은 독립 go.mod, module path는 `gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/<name>`.
 - go 지시어는 소비 프로젝트 중 낮은 버전(go-dooray-cli의 1.25.0)에 맞춰 하위 호환을 유지한다.
 - 저자 블록 관례를 유지한다 (`// @author Seok Kyun. Choi.` / `// @since ...`).
+- `pkg/dooray`는 외부 의존성 없음(표준 라이브러리만), `pkg/gitlab`은 `xanzy/go-gitlab`에 의존 — 도메인마다 적절한 기반이 다르므로 이 저장소 전체에 "외부 의존성 금지" 같은 획일적 규칙을 두지 않는다.
+- 삭제(Delete) 기능은 제공하지 않는다 (`CLAUDE.md` 참고). `pkg/gitlab`도 동일하게 적용되어 `DeleteComment`/`DeleteDiscussion`을 제외했다.
