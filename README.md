@@ -27,8 +27,9 @@ go get gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/gitlab@latest
 
 ```
 go env -w GOPRIVATE=gitlab.frefins.link/*
-git config --global url."git@gitlab.frefins.link:".insteadOf "https://gitlab.frefins.link/"
 ```
+
+git 인증은 별도 설정 없이 기존 HTTPS 자격증명(macOS라면 Keychain에 저장된 것)을 그대로 쓴다. CI처럼 로컬 자격증명이 없는 환경은 deploy token 기반 `git config url.insteadOf`가 필요하다 — 소비 프로젝트의 CI 설정을 참고한다.
 
 ## 개발
 

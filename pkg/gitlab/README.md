@@ -1,6 +1,6 @@
 # pkg/gitlab
 
-`github.com/xanzy/go-gitlab`(공식 GitLab API 클라이언트) 위에 얇게 얹은 헬퍼 모음. go-gitlab-cli, go-dooray-hub(agent)가 공통으로 쓰는 프로젝트·그룹·MR·댓글·discussion·파일·브랜치 보호·웹훅·사용자 이벤트 조회를 제공한다.
+`github.com/xanzy/go-gitlab`(공식 GitLab API 클라이언트) 위에 얇게 얹은 헬퍼 모음. go-gitlab-cli, go-dooray-hub(agent)가 공통으로 쓰는 프로젝트·그룹·MR·댓글·discussion·파일·브랜치 보호·웹훅·사용자·이벤트 API를 제공한다. 별도 래핑 타입을 만들지 않고 대부분 xanzy/go-gitlab의 타입(`*gitlab.Project`, `*gitlab.MergeRequest`, `*gitlab.Note` 등)을 그대로 반환한다.
 
 ## 사용
 
@@ -8,11 +8,109 @@
 import "github.com/xanzy/go-gitlab"
 import sdkgitlab "gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/gitlab"
 
-client, err := sdkgitlab.NewClient(host, token, 30)
+client, err := sdkgitlab.NewClient(host, token, 30) // *gitlab.Client
 mrs, resp, err := sdkgitlab.ListMergeRequests(client, sdkgitlab.ListMergeRequestsInput{ProjectPath: "group/project"})
 ```
 
-- 대부분의 함수는 xanzy/go-gitlab의 타입(`*gitlab.Project`, `*gitlab.MergeRequest`, `*gitlab.Note` 등)을 그대로 반환한다 — 별도 래핑 타입을 만들지 않는다.
-- 웹훅 페이로드 파싱은 이 패키지가 아니라 xanzy/go-gitlab이 이미 제공하는 `gitlab.ParseWebhook`/`gitlab.PushEvent`/`gitlab.MergeEvent` 등을 그대로 쓴다.
-- `ResolveUserID`/`resolveGroupID`는 캐싱하지 않는다 — 반복 조회가 필요한 소비 프로젝트는 자체적으로 캐시한다.
-- 삭제(Delete) 기능은 제공하지 않는다 (`CLAUDE.md` 참고).
+모든 함수는 `client *gitlab.Client`를 첫 인자로 받는 자유 함수(패키지 함수)다 — xanzy의 `*gitlab.Client`를 감싸는 별도 struct가 없다.
+
+## API
+
+### 클라이언트 (client.go)
+
+| 함수 | 설명 |
+|---|---|
+| `NewClient(host, token string, timeoutSeconds int) (*gitlab.Client, error)` | xanzy `*gitlab.Client` 생성 |
+
+### 프로젝트 (project.go)
+
+| 함수 | 설명 |
+|---|---|
+| `GetProject(client, pid any) (*gitlab.Project, error)` | 프로젝트 조회. `pid`는 경로 문자열(`"group/project"`)과 숫자 ID를 모두 받는다 |
+| `ListProjects(client, in ListProjectsInput) ([]*gitlab.Project, *gitlab.Response, error)` | 프로젝트 목록 조회 |
+| `CreateProject(client, in CreateProjectInput) (*gitlab.Project, error)` | 프로젝트 생성. `ProjectSettingsInput`으로 protected_branches/webhooks 함께 적용 |
+| `UpdateProject(client, projectPath string, in UpdateProjectInput) (*gitlab.Project, error)` | 프로젝트 설정 변경(지정한 필드만 반영) |
+| `MoveProject(client, projectPath, targetGroup string) (*gitlab.Project, error)` | 다른 그룹으로 이동 |
+
+### 그룹 (group.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ListGroups(client, in ListGroupsInput) ([]*gitlab.Group, *gitlab.Response, error)` | 그룹 목록 조회 |
+| `CreateGroup(client, in CreateGroupInput) (*gitlab.Group, error)` | 그룹 생성(`--parent`로 하위 그룹) |
+| `UpdateGroup(client, groupPath string, in UpdateGroupInput) (*gitlab.Group, error)` | 그룹명/경로/visibility/설명 변경 |
+| `FetchGroupMembers(client, group string, page, perPage int) ([]*gitlab.GroupMember, error)` | 그룹(하위 그룹 포함) 멤버 전체 목록 조회 (`/groups/:id/members/all`) |
+
+### Merge Request (mr.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ListMergeRequests(client, in ListMergeRequestsInput) ([]*gitlab.MergeRequest, *gitlab.Response, error)` | 프로젝트 단위 MR 목록 조회 |
+| `ListGroupMergeRequests(client, in ListGroupMergeRequestsInput) ([]*gitlab.MergeRequest, *gitlab.Response, error)` | 그룹 전체(하위 프로젝트 포함) MR 목록 조회 |
+| `GetMergeRequest(client, projectPath string, iid int) (*gitlab.MergeRequest, error)` | MR 상세 조회 |
+| `CreateMergeRequest(client, in CreateMergeRequestInput) (*gitlab.MergeRequest, error)` | MR 생성 |
+| `UpdateMergeRequest(client, projectPath string, iid int, in UpdateMergeRequestInput) (*gitlab.MergeRequest, error)` | 제목/설명/대상 브랜치/담당자/라벨 등 수정 |
+| `CloseMergeRequest(client, projectPath string, iid int) (*gitlab.MergeRequest, error)` | MR 닫기(삭제 아님) |
+| `GetMergeRequestDiffs(client, projectPath string, iid int) (*MRDiff, error)` | 변경 코드(diff) 조회 — `diff_refs` 포함, AI 코드리뷰용 |
+
+MR 삭제 엔드포인트는 감싸지 않는다 — 대부분 `CloseMergeRequest`(닫기, 다시 열 수 있음)로 충분하고, 정말 삭제가 필요하면 GitLab 웹 UI를 쓴다.
+
+### 댓글 (comment.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ListComments(client, in ListCommentsInput) ([]*gitlab.Note, *gitlab.Response, error)` | MR 댓글 목록 조회 |
+| `GetComment(client, projectPath string, iid, noteID int) (*gitlab.Note, error)` | 댓글 상세 조회 |
+| `CreateComment(client, projectPath string, iid int, body string) (*gitlab.Note, error)` | 댓글 작성 |
+| `UpdateComment(client, projectPath string, iid, noteID int, body string) (*gitlab.Note, error)` | 댓글 수정 |
+
+### Discussion — 인라인 코드리뷰 댓글 (discussion.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ListDiscussions(client, projectPath string, mriid int) ([]DiscussionItem, error)` | 인라인 댓글 목록(해결 여부 포함) 조회 |
+| `CreateDiscussion(client, in DiscussionInput) (*DiscussionResult, error)` | diff의 특정 파일·줄에 인라인 댓글 게시 |
+| `ResolveDiscussion(client, projectPath string, mriid int, discussionID string, resolve bool) error` | 해결/취소(`resolve=false`) 처리 |
+
+### 파일 (file.go)
+
+| 함수 | 설명 |
+|---|---|
+| `GetFileContent(client, projectPath, filePath, ref string) (*FileContent, error)` | 저장소 파일 전체 내용 조회(`ref`로 브랜치·SHA 지정) |
+
+### 브랜치 보호 (protected_branch.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ApplyProtectedBranches(client, projectID int, branches []ProtectedBranchInput) error` | 브랜치 보호 규칙을 선언적으로 적용(기존 규칙과 비교해 필요한 것만 생성/변경) |
+
+### 웹훅 (webhook.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ApplyWebhooks(client, projectID int, hooks []WebhookInput) error` | 프로젝트 웹훅을 선언적으로 적용. `WebhookEventsInput`으로 이벤트 종류(push/mr/issue 등) 지정 |
+
+**웹훅 페이로드 파싱은 이 패키지가 담당하지 않는다** — xanzy/go-gitlab이 이미 제공하는 `gitlab.ParseWebhook`/`gitlab.PushEvent`/`gitlab.MergeEvent`/`gitlab.EventType` 등을 그대로 쓴다.
+
+### 사용자 (user.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ResolveUserID(client, username string) (int, error)` | username → 사용자 ID 조회 |
+| `FindUserByEmail(client, email string) (*gitlab.User, error)` | 이메일로 사용자 검색 |
+
+`ResolveUserID`는 캐싱하지 않는다 — 반복 조회가 필요한 소비 프로젝트(go-gitlab-cli 등)는 자체적으로 캐시한다.
+
+### 이벤트 (events.go)
+
+| 함수 | 설명 |
+|---|---|
+| `FetchUserEvents(client, userID int64, after, before string, page, perPage int) ([]*gitlab.ContributionEvent, error)` | 사용자 활동 이벤트 조회 (`GET /users/:id/events`) |
+
+## 삭제(Delete) 기능은 제공하지 않는다
+
+이 SDK 고유 정책이다 (`../../CLAUDE.md` 참고). `DeleteComment`/`DeleteDiscussion`/`DeleteProject`/`DeleteGroup` 등은 감싸지 않는다 — 필요한 소비 프로젝트는 xanzy/go-gitlab을 직접 호출해 자체 구현한다.
+
+## 의존성 경고
+
+`github.com/xanzy/go-gitlab`은 deprecated 상태이며 공식적으로 `gitlab.com/gitlab-org/api/client-go`로 이전을 권고한다. 소비 프로젝트(go-gitlab-cli 등)가 이미 xanzy 버전(v0.108.0)에 고정돼 있어 이 SDK도 동일 버전을 쓴다 — 마이그레이션은 이 SDK와 소비 프로젝트가 함께 진행해야 하는 별도 작업이다.

@@ -80,7 +80,7 @@ agent의 `internal/dooray/task.go`가 쓰던 `postNumberFrom`/`postNumberTo` 쿼
 - `pkg/dooray`, `pkg/gitlab`은 각각 독립 go.mod → 독립 버전 태그(`pkg/dooray/vX.Y.Z`, `pkg/gitlab/vX.Y.Z`)로 관리한다. 소비 프로젝트는 필요한 서브모듈만 받는다 (go-dooray-cli는 `pkg/dooray`만, go-dooray-hub(agent)는 둘 다, go-gitlab-cli는 `pkg/gitlab`만).
 - 소비 프로젝트의 committed go.mod에는 원격 태그 버전을 `require`한다.
 - 로컬 개발 중에는 `go-integrations-sdk`와 소비 프로젝트(go-dooray-cli, go-dooray-hub, go-gitlab-cli)가 같은 상위 디렉터리(`devtools/`)의 형제 폴더라는 점을 이용해 `go.work`로 로컬 경로를 오버레이한다. 이 오버레이용 `go.work`는 개인 개발 환경 전용이며 커밋하지 않는다(이 저장소 자신의 `go.work`와는 별개 — "저장소 구조" 참고).
-- private GitLab이므로 `GOPRIVATE=gitlab.frefins.link/*`가 로컬 env와 CI 변수 양쪽에 필요하다. git 인증은 로컬은 SSH `insteadOf` 재작성, CI는 deploy token 기반 `insteadOf`를 사용한다.
+- private GitLab이므로 `GOPRIVATE=gitlab.frefins.link/*`가 로컬 env와 CI 변수 양쪽에 필요하다. git 인증은 로컬은 기존 HTTPS + macOS Keychain 자격증명을 그대로 사용한다(이미 push/fetch가 인증 프롬프트 없이 동작 확인, 2026-07-09) — 별도 SSH `insteadOf` 재작성은 불필요. CI는 로컬 Keychain을 쓸 수 없으므로 deploy token 기반 `insteadOf`를 사용한다.
 
 ## 현재 구현 한계
 
@@ -96,6 +96,8 @@ agent의 `internal/dooray/task.go`가 쓰던 `postNumberFrom`/`postNumberTo` 쿼
 - pacing은 opt-in이어야 한다: cli는 대화형 단발 명령 실행이라 페이싱이 불필요하고, agent는 메신저 대량 발송 시에만 필요하다. 기본값 off, `WithSendPacing` 류의 옵션으로만 활성화한다.
 - `pkg/gitlab`은 xanzy/go-gitlab 기반으로 만들기로 했다: go-gitlab-cli가 이미 이 라이브러리로 1140줄의 검증된 기능을 갖고 있어서, agent 방식(손수 구현)으로 통일하려면 go-gitlab-cli를 통째로 재작성해야 하는 반면, xanzy 기반으로 통일하면 go-gitlab-cli는 거의 그대로 옮기고 agent의 4개 메서드만 재작성하면 되기 때문이다(사용자 확인, 2026-07-09).
 - **삭제(Delete) 기능은 제공하지 않는다** — 이 저장소 고유의 지침(`CLAUDE.md` 참고). cli에서 이관했던 `DeletePostComment`/`DeleteWikiPage`/`DeleteWikiComment`와 그 기반이던 `client.go`의 `delete` 헬퍼를 제거했다. 삭제가 필요한 소비 프로젝트는 자체적으로 처리한다.
+- **`go-dooray-cli`를 이 저장소의 `services/`로 편입하지 않는다**: 이 SDK는 `go-dooray-cli` 외에 `go-dooray-hub`(agent)도 함께 소비하는 공용 라이브러리다. CLI를 SDK 저장소 안으로 옮기면 두 소비자의 서로 다른 릴리스 주기(라이브러리 버전 태그 vs 애플리케이션 배포)가 한 저장소에 묶이고, hub는 SDK만 필요한데 CLI 코드까지 딸려오게 된다. "저장소 구조"에서 이미 밝힌 "`services/` 디렉터리는 두지 않는다"는 결정과 같은 맥락이다(사용자 확인, 2026-07-09).
+- **`go-dooray-cli`와 `go-gitlab-cli`도 서로 모노레포로 묶지 않는다**: 두 CLI는 구조가 거의 동일하지만(Cobra + 에이전트 모드 + config 우선순위 패턴 공유) 서로 코드를 공유하지 않고 각자 이 SDK만 독립적으로 참조한다. 설치 경로·바이너리명·설정 파일 위치도 다른 완전히 독립된 배포물이라, 합쳤을 때 이득(저장소 하나로 관리)보다 잃는 것(독립 릴리스 태그, 저장소별 CI, 한쪽만 쓰는 사용자의 클린한 clone)이 크다고 판단했다. 컨벤션을 공유하고 싶다면 저장소 통합 대신 공통 CLI 골격을 이 SDK처럼 별도 패키지로 뽑는 방향이 낫다(사용자 확인, 2026-07-09).
 
 ## 공유 표준
 
