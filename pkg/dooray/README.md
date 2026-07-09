@@ -1,6 +1,6 @@
 # pkg/dooray
 
-Dooray API 클라이언트. 업무(post/task)·메신저·멤버·프로젝트·태그·위키·어드민(조직/멤버) API를 감싼다.
+Dooray REST API 클라이언트. 업무(post/task)·업무 댓글·프로젝트·태그·위키·위키 댓글·메신저·멤버·어드민(조직 전체 조회) API를 감싼다. 외부 의존성 없음(표준 라이브러리만 사용).
 
 ## 사용
 
@@ -11,8 +11,114 @@ client := dooray.New(host, token)
 posts, total, err := client.ListPosts(projectID, dooray.ListPostsOptions{})
 ```
 
-- `Client`: 일반 API 토큰으로 인증하는 기본 클라이언트.
-- `AdminClient` (`NewAdmin`): Admin API 전용 토큰으로 인증하는 별도 클라이언트 (조직 전체 멤버·조직 목록 조회).
-- `Client.SetSendPacing(batchSize, delay)`: 메신저 채널 대량 발송 시 속도 제한. 기본은 비활성화.
+- `dooray.New(host, token) *Client`: 일반 API 토큰으로 인증하는 기본 클라이언트.
+- `dooray.NewAdmin(host, token) *AdminClient`: Admin API 전용 토큰으로 인증하는 별도 클라이언트. 일반 API(`GET /common/v1/members`)는 이메일 필터가 필수라 조직 전체 회원을 조회할 수 없어서, `member list`류 조회만 별도 클라이언트·별도 토큰을 쓴다.
+- `Client.SetSendPacing(batchSize, delay)`: 메신저 채널 대량 발송 시 속도 제한. 기본은 비활성화(opt-in).
 
-같은 엔드포인트를 CLI용 경량 타입(`Post`/`PostSummary`/`PostDetail`)과 수집기용 구조화 타입(`Task`)으로 각각 파싱하는 메서드 쌍이 있다 (`GetPost`/`FetchTaskDetail`, `ListPosts`/`FetchTasks` 등) — 용도에 맞는 쪽을 쓰면 된다.
+## API
+
+### 프로젝트 (project.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ListProjects(opts ListProjectsOptions) ([]ProjectListItem, int, error)` | 접근 가능한 프로젝트 목록 조회 |
+| `GetProject(projectID string) (*ProjectDetail, error)` | 프로젝트 상세 조회 |
+| `CreateProject(in CreateProjectInput) (string, error)` | 프로젝트 생성 |
+
+### 태그 (tag.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ListTags(projectID string, page, size int) ([]Tag, int, error)` | 프로젝트 태그 목록 조회(페이지 단위) |
+| `FetchAllProjectTags(projectID string) ([]Tag, error)` | 전체 페이지를 순회해 모든 태그를 한 번에 조회 |
+| `GetTag(projectID, tagID string) (*Tag, error)` | 태그 상세 조회 |
+| `CreateTag(projectID, name, color string) (string, error)` | 태그 생성 (`name`이 `"그룹:태그"` 형식이면 그룹 태그) |
+| `UpdateTagGroup(projectID, groupID string, mandatory, selectOne *bool) error` | 태그 그룹의 mandatory/selectOne 속성 변경 |
+
+Dooray REST API에는 태그 이름·색상 수정, 태그 삭제 엔드포인트가 없다.
+
+### 업무 — CLI/조회용 (task.go의 `Post*`)
+
+| 함수 | 설명 |
+|---|---|
+| `FindProject(code string) (*ProjectInfo, error)` | 프로젝트 코드로 ID/위키ID 조회 |
+| `ListPosts(projectID string, opts ListPostsOptions) ([]PostSummary, int, error)` | 업무 목록 조회 |
+| `GetPost(projectID, postID string) (*PostDetail, error)` | 업무 상세 조회(본문 포함) |
+| `FetchPostByNumber(projectID, number string) (*Post, error)` | 업무 번호로 단건 조회 |
+| `ResolvePost(client *Client, projectID, projectCode, id string) (postID, taskNumber string, err error)` | 번호 또는 ID 중 무엇이 들어와도 postID로 정규화 |
+| `CreatePost(projectID, subject, body string) (string, error)` | 업무 등록 |
+| `UpdatePost(projectID, postID, subject, body string) error` | 업무 수정 |
+| `UpdatePostTags(projectID, postID string, tagIDs []string) error` | 업무 태그 지정 — **기존 태그를 전부 교체**(부분 추가/제거 API 없음) |
+| `SetPostWorkflow(projectID, postID, workflowID string) error` | 업무 워크플로(상태) 변경 |
+| `SetPostDone(projectID, postID string) error` | 업무를 완료 처리 |
+
+Dooray REST API에는 업무 삭제 엔드포인트가 없다(완료 처리만 가능).
+
+### 업무 — 수집기/구조화 저장용 (task.go의 `Task*`)
+
+동일한 엔드포인트를 CLI 표시용(`Post*`)과 다른 목적(예: 데이터 수집·저장)에 맞는 구조화된 타입(`Task`)으로 각각 파싱하는 메서드 쌍이다. 용도에 맞는 쪽을 쓰면 된다.
+
+| 함수 | 설명 |
+|---|---|
+| `FetchTaskByNumber(projectID, postNumber string) (*Task, error)` | 업무 번호 정확매치로 단건 조회 |
+| `FetchTasks(projectID string, params url.Values) ([]Task, int, error)` | 임의 쿼리 파라미터로 목록 조회 |
+| `FetchTaskDetail(projectID, postID string) (*Task, error)` | 업무 상세 조회 |
+
+### 업무 댓글 (post_comment.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ListPostComments(projectID, postID string, page, size int) ([]PostComment, int, error)` | 목록 조회 |
+| `GetPostComment(projectID, postID, logID string) (*PostComment, error)` | 상세 조회 |
+| `CreatePostComment(projectID, postID, content string) (string, error)` | 등록 |
+| `UpdatePostComment(projectID, postID, logID, content string) error` | 수정 |
+
+### 위키 (wiki.go)
+
+| 함수 | 설명 |
+|---|---|
+| `FetchWikiHomePageID(wikiID string) (string, error)` | 위키 홈(최상위) 페이지 ID 조회 |
+| `ListWikiPages(wikiID, parentPageID string) ([]WikiPageSummary, error)` | 페이지 목록 조회(`parentPageID` 생략 시 최상위) |
+| `GetWikiPage(pageID string) (*WikiPageDetail, error)` | 페이지 상세 조회 — `pageID`만으로 조회 가능(`wikiID` 불필요) |
+| `CreateWikiPage(wikiID, parentPageID, subject, body string) (string, error)` | 페이지 등록 |
+| `UpdateWikiPage(wikiID, pageID, subject, body string) error` | 페이지 수정 |
+
+### 위키 댓글 (wiki_comment.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ListWikiComments(wikiID, pageID string, page, size int) ([]WikiComment, int, error)` | 목록 조회 |
+| `GetWikiComment(wikiID, pageID, commentID string) (*WikiComment, error)` | 상세 조회 |
+| `CreateWikiComment(wikiID, pageID, content string) (string, error)` | 등록 |
+| `UpdateWikiComment(wikiID, pageID, commentID, content string) error` | 수정 |
+
+### 메신저 (messenger.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ListMessengerChannels() ([]MessengerChannel, error)` | 내가 속한 채널 목록 조회 |
+| `SendChannelMessage(channelID, text string) (string, error)` | 채널에 메시지 전송. `SetSendPacing`으로 대량 발송 속도 제한 가능 |
+| `SendDirectMessage(organizationMemberID, text string) (string, error)` | 1:1 다이렉트 메시지 전송(페이싱 대상 아님) |
+
+### 멤버 (member.go)
+
+| 함수 | 설명 |
+|---|---|
+| `GetMe() (*Me, error)` | 내 회원 정보 조회(일반 토큰) |
+| `FetchMembers(projectID string) ([]Member, error)` | 프로젝트 멤버 목록 조회 |
+
+### 어드민 (admin.go, `AdminClient` 전용)
+
+| 함수 | 설명 |
+|---|---|
+| `ListMembers(opts ListMembersOptions) ([]AdminMember, int, error)` | 조직 전체 회원 목록 조회 |
+| `GetMember(memberID string) (*AdminMember, error)` | 회원 상세 조회 |
+| `ListOrganizations() ([]AdminOrganization, error)` | 테넌트의 하위 조직 목록 조회 |
+
+## 삭제(Delete) 기능은 제공하지 않는다
+
+이 SDK 고유 정책이다 (`../../CLAUDE.md` 참고). 댓글·위키 페이지·위키 댓글 등을 삭제해야 하는 소비 프로젝트는 자체적으로 구현한다. `APIError`(`error.go`)는 노출돼 있지만 HTTP 전송 헬퍼(`get`/`post`/`do` 등)는 비공개라 `Client` 내부를 재사용할 수 없다 — 소비 프로젝트는 자신이 이미 갖고 있는 host/token으로 독립적인 HTTP 호출을 구현해야 한다.
+
+## 에러 처리
+
+HTTP 상태 코드가 400 이상이면 `*dooray.APIError`(Method/URL/StatusCode/ResultCode/ResultMessage/Body)를 반환한다. Dooray의 공통 응답 포맷(`{ header: { resultCode, resultMessage } }`)을 best-effort로 파싱한다.
