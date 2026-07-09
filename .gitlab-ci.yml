@@ -17,6 +17,4 @@ build:
     - "$TAGS"
   script:
     - go version
-    - make vet
-    - make test
-    - make build
+    - for m in pkg/dooray pkg/gitlab; do (cd "$m" && go vet ./... && go test ./... && go build ./...) || exit 1; done
