@@ -30,7 +30,7 @@ go-integrations-sdk/
 
 | 패키지 | 역할 | 상태 |
 |---|---|---|
-| pkg/dooray | Dooray 업무·메신저·멤버·조직·위키·어드민 API 클라이언트. 외부 의존성 없음(순수 표준 라이브러리) | 이관 완료 (`go build`/`go vet` 통과) |
+| pkg/dooray | Dooray 업무·메신저·멤버·조직·위키·어드민 API 클라이언트 + 프로젝트 웹훅(등록·수신 페이로드 파싱). 외부 의존성 없음(순수 표준 라이브러리) | 이관 완료 (`go build`/`go vet`/`go test` 통과) |
 | pkg/gitlab | `xanzy/go-gitlab` 기반 GitLab API 헬퍼(프로젝트·그룹·MR·댓글·discussion·파일·브랜치 보호·웹훅·사용자 이벤트) | 이관 완료 (`go build`/`go vet` 통과). 소비자 후보: go-gitlab-cli, go-dooray-hub(agent) |
 
 cli/agent 쪽 go.mod 전환(이 SDK를 실제로 import하도록 바꾸는 작업)은 아직 하지 않았다 — 이 저장소 안의 코드만 완성된 상태다.
@@ -55,6 +55,15 @@ cli/agent 쪽 go.mod 전환(이 SDK를 실제로 import하도록 바꾸는 작�
 ### 발견된 버그: `FetchTaskByNumber`의 `postNumberFrom`/`postNumberTo`
 
 agent의 `internal/dooray/task.go`가 쓰던 `postNumberFrom`/`postNumberTo` 쿼리 파라미터는 Dooray가 조용히 무시한다(cli 쪽에 이미 이 사실이 문서화되어 있었고 `postNumber` 정확매치로 수정되어 있었음). 실제 호출처는 `internal/processor/task_comment.go`(GitLab 커밋 메시지의 업무 번호 참조 → Dooray 업무에 댓글 등록)이며, 필터가 무시되면서 Dooray 기본(최근순) 페이지만 클라이언트에서 재필터링하므로 **오래된 업무를 참조하는 커밋은 "찾을 수 없음"으로 조용히 실패할 수 있는 상태였다.** SDK의 `FetchTaskByNumber`는 `postNumber` 정확매치로 수정해서 이관했다. go-dooray-agent 운영 코드 자체의 핫픽스는 하지 않고, agent가 이 SDK로 전환하는 시점에 함께 반영하기로 결정했다(사용자 확인, 2026-07-09).
+
+### pkg/dooray 웹훅 지원 추가
+
+go-dooray-agent가 지금 처리하는 웹훅은 GitLab → agent 방향뿐이고, Dooray가 업무 변경을 외부로 알려주는 반대 방향(Dooray → agent)은 어느 소비 프로젝트에도 구현되어 있지 않았다. `pkg/gitlab`이 `xanzy/go-gitlab`의 `ParseWebhook`을 그대로 쓰는 것과 달리 Dooray는 웹훅 전용 공식 Go SDK가 없어, `hook.go`(훅 등록)·`webhook.go`(수신 페이로드 타입 + `ParseWebhook`)를 새로 작성했다(`docs/apis/Dooray API Summary.md`의 "Project > Hooks" 절 기준, 사용자 확인 2026-07-09).
+
+- `CreateProjectHook(projectID, CreateProjectHookInput)`: `POST /project/v1/projects/{id}/hooks` 래핑. `SendEvents`는 `[]string`으로 열어둬 페이로드 파싱을 아직 지원하지 않는 이벤트(`postParentChanged`/`postMoved`/`project` 타입 3종)도 등록만은 가능하게 했다.
+- `ParseWebhook(payload []byte) (HookEventType, any, error)`: 페이로드의 `hookEventType` 필드를 먼저 읽어 9종(`postCreated`/`postTagChanged`/`postWorkflowChanged`/`postDueDateChanged`/`postSubjectChanged`/`postBodyChanged`/`postUserChanged`/`postMilestoneChanged`/`postCommentCreated`)의 구체 타입으로 언마샬링한다. 미지원 이벤트는 에러 반환.
+- Dooray 공식 문서의 페이로드 예시에 필드명 대소문자가 불일치하는 지점이 있다(`users.from.member.organizationmemberid`, `postTagChanged.removedtags` — 둘 다 다른 곳은 camelCase). Go `encoding/json`이 태그 불일치 시 대소문자 무시 매칭으로 폴백하는 점을 이용해 정상 camelCase 태그(`organizationMemberId`/`removedTags`)로만 정의했고, 테스트(`webhook_test.go`)로 두 표기 모두 정상 디코딩됨을 확인했다.
+- 이 SDK 자체는 HTTP 서버를 두지 않는다(`services/` 없음 원칙과 동일 맥락) — 실제로 엔드포인트를 열고 `ParseWebhook`을 호출하는 것은 소비 프로젝트(go-dooray-agent) 몫이다.
 
 ### pkg/gitlab
 

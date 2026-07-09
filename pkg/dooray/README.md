@@ -115,6 +115,35 @@ Dooray REST API에는 업무 삭제 엔드포인트가 없다(완료 처리만 �
 | `GetMember(memberID string) (*AdminMember, error)` | 회원 상세 조회 |
 | `ListOrganizations() ([]AdminOrganization, error)` | 테넌트의 하위 조직 목록 조회 |
 
+### 웹훅 (hook.go, webhook.go)
+
+Dooray가 업무/프로젝트 이벤트 발생 시 등록된 URL로 보내는 웹훅을 다룬다. 반대 방향(GitLab 등 외부 서비스 → Dooray 메신저)의 IncomingHook과는 다른 기능이다. 상세 페이로드 스펙은 `../../docs/apis/Dooray API Summary.md`의 "Project > Hooks" 절 참고.
+
+| 함수 | 설명 |
+|---|---|
+| `CreateProjectHook(projectID string, in CreateProjectHookInput) (string, error)` | 프로젝트 웹훅 등록. `in.SendEvents`는 `[]string`(예: `[]string{"postCreated", "postCommentCreated"}`) |
+| `ParseWebhook(payload []byte) (HookEventType, any, error)` | 수신한 웹훅 요청 본문을 `hookEventType`에 맞는 구체 타입으로 파싱. 반환값을 타입 스위치로 처리 |
+
+지원하는 `HookEventType`(= `ParseWebhook`이 디코딩 가능한 이벤트): `HookEventPostCreated`(`*PostCreatedEvent`), `HookEventPostTagChanged`(`*PostTagChangedEvent`), `HookEventPostWorkflowChanged`(`*PostWorkflowChangedEvent`), `HookEventPostDueDateChanged`(`*PostDueDateChangedEvent`), `HookEventPostSubjectChanged`(`*PostSubjectChangedEvent`), `HookEventPostBodyChanged`(`*PostBodyChangedEvent`), `HookEventPostUserChanged`(`*PostUserChangedEvent`), `HookEventPostMilestoneChanged`(`*PostMilestoneChangedEvent`), `HookEventPostCommentCreated`(`*PostCommentCreatedEvent`).
+
+`postParentChanged`/`postMoved`/프로젝트 타입 이벤트(`stateChanged`/`codeChanged`/`memberChanged`)는 `CreateProjectHook`으로 등록은 가능하지만(Dooray 공식 문서에 페이로드 예시가 없어) `ParseWebhook`은 아직 지원하지 않는다 — 해당 이벤트 수신 시 에러를 반환한다.
+
+```go
+id, err := client.CreateProjectHook(projectID, dooray.CreateProjectHookInput{
+	URL:        "https://example.com/webhook/dooray",
+	SendEvents: []string{"postCreated", "postCommentCreated"},
+})
+
+// HTTP 핸들러 내부
+eventType, event, err := dooray.ParseWebhook(body)
+switch e := event.(type) {
+case *dooray.PostCreatedEvent:
+	// e.Post.Subject, e.Post.Number, ...
+case *dooray.PostCommentCreatedEvent:
+	// e.Comment.Body.Content, ...
+}
+```
+
 ## 삭제(Delete) 기능은 제공하지 않는다
 
 이 SDK 고유 정책이다 (`../../CLAUDE.md` 참고). 댓글·위키 페이지·위키 댓글 등을 삭제해야 하는 소비 프로젝트는 자체적으로 구현한다. `APIError`(`error.go`)는 노출돼 있지만 HTTP 전송 헬퍼(`get`/`post`/`do` 등)는 비공개라 `Client` 내부를 재사용할 수 없다 — 소비 프로젝트는 자신이 이미 갖고 있는 host/token으로 독립적인 HTTP 호출을 구현해야 한다.
