@@ -14,7 +14,7 @@
 
 ```
 go-integrations-sdk/
-├── go.work                  # 로컬 개발 전용, 커밋하지 않음
+├── go.work                  # 이 저장소 내부 경로(pkg/dooray, pkg/gitlab)만 참조 — 커밋 대상
 └── pkg/
     ├── dooray/
     │   └── go.mod           # module gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/dooray
@@ -22,27 +22,39 @@ go-integrations-sdk/
         └── go.mod           # module gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/gitlab
 ```
 
+이 `go.work`는 저장소 자신의 하위 경로만 가리키므로 어느 클론에서도 유효하다 — `go-monorepo.md`의 기본 원칙대로 커밋한다. **커밋하지 않는 것은 이것과 별개로, 소비 프로젝트(cli/agent) 쪽에서 이 SDK를 형제 디렉터리로 오버레이할 때 쓰는 로컬 전용 `go.work`다** (아래 "설치·버전 전략" 참고) — 그건 저장소 밖 경로(`../go-integrations-sdk/...`)를 가리켜 클론마다 유효성이 달라지기 때문이다.
+
 `services/` 디렉터리는 두지 않는다 — 이 저장소는 배포되는 바이너리가 없고 라이브러리만 제공한다.
 
 ## 컴포넌트 역할과 현재 상태
 
 | 패키지 | 역할 | 상태 |
 |---|---|---|
-| pkg/dooray | Dooray 업무·메신저·멤버·조직·위키·어드민 API 클라이언트 | 설계 완료, 코드 이관 전 |
-| pkg/gitlab | GitLab API 클라이언트(멤버·이벤트·프로젝트 조회) + 웹훅 이벤트 타입 | 설계 완료, 코드 이관 전 (현재 2번째 소비자 없음 — 향후 재사용 대비) |
+| pkg/dooray | Dooray 업무·메신저·멤버·조직·위키·어드민 API 클라이언트 | 이관 완료 (`go build`/`go vet` 통과) |
+| pkg/gitlab | GitLab API 클라이언트(멤버·이벤트·프로젝트 조회) + 웹훅 이벤트 타입 | 이관 완료 (현재 2번째 소비자 없음 — 향후 재사용 대비) |
+
+cli/agent 쪽 go.mod 전환(이 SDK를 실제로 import하도록 바꾸는 작업)은 아직 하지 않았다 — 이 저장소 안의 코드만 완성된 상태다.
 
 ## 이관 대상 매핑
 
 ### pkg/dooray
 
-| 파일 | cli | agent | 비고 |
+| 파일 | cli | agent | 병합 결과 |
 |---|---|---|---|
-| client.go | 108줄, `APIError`, get/postJSON/post/delete/sendJSON, `doHTTP` 공유 헬퍼 | 110줄, pacing(`SetSendPacing`) 추가, `APIError` 없음 | 병합 시 `doHTTP` + `APIError` + pacing 옵션 모두 포함 |
-| error.go | 있음 (`APIError`) | 없음 | cli 버전 채택 |
-| task.go | 353줄 | 470줄 | 두 세트 메서드 합집합으로 병합 필요 |
-| messenger.go | 108줄 | 78줄 (pacing 사용) | 병합 |
-| member.go / project.go / wiki.go / wiki_comment.go / post_comment.go / tag.go | 있음 | 없음 | 그대로 이관 |
-| admin.go (cli, `dooray` 패키지 내부 `AdminClient`) | `ListMembers`(페이징), `GetMember`, `ListOrganizations` | agent는 별도 패키지 `internal/adminapi`에 `FetchOrganizations`만 존재 | cli 버전이 상위 집합 → cli 버전 채택, agent의 `adminapi` 패키지는 폐기 |
+| client.go | `APIError`, get/postJSON/post/delete/sendJSON, `doHTTP` 공유 헬퍼 | pacing(`SetSendPacing`) | 둘 다 포함. pacing은 opt-in(기본 비활성화) |
+| error.go | `APIError` | 없음 | cli 버전 그대로 |
+| admin.go (`AdminClient`) | `ListMembers`(페이징), `GetMember`, `ListOrganizations` | 별도 패키지 `internal/adminapi`에 `FetchOrganizations`만 존재 | cli 버전(상위 집합) 채택, agent의 `adminapi` 패키지는 폐기 |
+| member.go | `Member`(self, `GetMe`) | `Member`(project member + gitlab 연동 필드, `FetchMembers`) | 이름 충돌 회피: cli의 self 타입을 `Me`로 개명, agent의 project member 타입이 `Member`를 그대로 사용 |
+| project.go | `ListProjects`/`GetProject`(`ProjectDetail`, 상위집합)/`CreateProject` | `FetchProject`(`Project{ID,Code}`, 동일 엔드포인트의 부분집합) | agent의 `FetchProject`/`Project`는 폐기 — `GetProject`가 완전히 대체 |
+| tag.go | `Tag`(Color/TagGroup 포함)/`ListTags`/`GetTag`/`CreateTag`/`UpdateTagGroup` | `FetchProjectTags`(전체 페이지 순회, `TagDef{ID,Name,Color}`) | `TagDef` 폐기. 전체 순회 편의 함수를 `FetchAllProjectTags`로 재구현(`Tag` 반환) |
+| task.go | `Post`/`ProjectInfo`/Create·Update·SetWorkflow·SetDone·FetchPostByNumber·ResolvePost·ListPosts·GetPost | `Task`/`TaskUser`/`Tag{ID}`/`CreateTask`/`FetchTaskByNumber`/`FetchTasks`/`FetchTaskDetail` | 둘 다 유지(용도가 다름: CLI 표시용 vs 수집기 저장용). `taskNumberSuffix` 중복 제거, agent의 `Tag{ID}`는 `TaskTag`로 개명(cli `Tag`와 충돌 회피), `CreateTask`는 `CreatePost`와 동일 엔드포인트라 폐기. **`FetchTaskByNumber`는 버그(`postNumberFrom/To` 무시됨)를 cli와 동일한 `postNumber` 정확매치로 수정** |
+| post_comment.go | `CreatePostComment` 등 CRUD | task.go 안의 `PostComment` 메서드가 동일 엔드포인트를 호출 | agent의 `PostComment`는 폐기, `CreatePostComment`로 대체 |
+| messenger.go | `MessengerChannel`(Title/Status 포함)/`ListMessengerChannels`/`SendChannelMessage`(id 반환)/`SendDirectMessage`(id 반환) | `MessengerChannel`(축소판)/`FetchChannels`/`SendChannelMessage`(무반환, pacing)/`SendDM`(무반환) | cli 버전(상위집합)을 채택하고 pacing만 흡수. agent의 `FetchChannels`/`SendDM`/agent판 `SendChannelMessage`는 폐기 |
+| wiki.go / wiki_comment.go | 있음 | 없음 | 그대로 이관 |
+
+### 발견된 버그: `FetchTaskByNumber`의 `postNumberFrom`/`postNumberTo`
+
+agent의 `internal/dooray/task.go`가 쓰던 `postNumberFrom`/`postNumberTo` 쿼리 파라미터는 Dooray가 조용히 무시한다(cli 쪽에 이미 이 사실이 문서화되어 있었고 `postNumber` 정확매치로 수정되어 있었음). 실제 호출처는 `internal/processor/task_comment.go`(GitLab 커밋 메시지의 업무 번호 참조 → Dooray 업무에 댓글 등록)이며, 필터가 무시되면서 Dooray 기본(최근순) 페이지만 클라이언트에서 재필터링하므로 **오래된 업무를 참조하는 커밋은 "찾을 수 없음"으로 조용히 실패할 수 있는 상태였다.** SDK의 `FetchTaskByNumber`는 `postNumber` 정확매치로 수정해서 이관했다. go-dooray-agent 운영 코드 자체의 핫픽스는 하지 않고, agent가 이 SDK로 전환하는 시점에 함께 반영하기로 결정했다(사용자 확인, 2026-07-09).
 
 ### pkg/gitlab
 
@@ -62,9 +74,9 @@ cli는 GitLab 연동이 없어 이 패키지의 현재 소비자는 agent뿐이�
 
 ## 현재 구현 한계
 
-- 아직 코드 이관 전 — 디렉터리만 생성된 빈 저장소 상태다.
-- cli의 `APIError`/`AdminClient`(멤버 조회 포함 버전)와 agent의 pacing 옵션을 병합하는 작업이 남아 있다.
-- 소비 프로젝트(cli, agent) 쪽 go.mod 전환·`internal/dooray` 등 기존 코드 제거는 이 저장소 작업 범위 밖이며, 각 프로젝트에서 별도로 진행한다.
+- `pkg/dooray`, `pkg/gitlab` 코드 이관과 `go build`/`go vet` 검증까지 완료했다. 버전 태그는 아직 찍지 않았다.
+- 소비 프로젝트(cli, agent) 쪽 go.mod 전환·`internal/dooray`/`internal/gitlabapi`/`internal/gitlab`/`internal/adminapi` 등 기존 코드 제거는 아직 하지 않았다 — 각 프로젝트에서 별도로 진행한다.
+- 그 전환 작업 때, agent 쪽 호출부가 폐기된 메서드(`FetchProject`→`GetProject`, `FetchProjectTags`→`FetchAllProjectTags`, `CreateTask`→`CreatePost`, `PostComment`→`CreatePostComment`, `FetchChannels`→`ListMessengerChannels`, `SendDM`/구`SendChannelMessage`→`SendDirectMessage`/신`SendChannelMessage`)를 새 이름으로 바꿔야 한다(위 "이관 대상 매핑" 표 참고).
 
 ## 비자명한 설계 결정
 
