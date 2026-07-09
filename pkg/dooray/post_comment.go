@@ -143,14 +143,3 @@ func (c *Client) UpdatePostComment(projectID, postID, logID, content string) err
 	}
 	return nil
 }
-
-// DeletePostComment permanently deletes a comment. Dooray has no undo/trash
-// for this operation.
-func (c *Client) DeletePostComment(projectID, postID, logID string) error {
-	u := c.postCommentBase(projectID, postID) + "/" + logID
-	_, err := c.delete(u)
-	if err != nil {
-		return fmt.Errorf("delete post comment: %w", err)
-	}
-	return nil
-}

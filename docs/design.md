@@ -41,16 +41,16 @@ cli/agent 쪽 go.mod 전환(이 SDK를 실제로 import하도록 바꾸는 작�
 
 | 파일 | cli | agent | 병합 결과 |
 |---|---|---|---|
-| client.go | `APIError`, get/postJSON/post/delete/sendJSON, `doHTTP` 공유 헬퍼 | pacing(`SetSendPacing`) | 둘 다 포함. pacing은 opt-in(기본 비활성화) |
+| client.go | `APIError`, get/postJSON/post/sendJSON, `doHTTP` 공유 헬퍼 | pacing(`SetSendPacing`) | 둘 다 포함. pacing은 opt-in(기본 비활성화). `delete` 헬퍼는 삭제 미제공 정책에 따라 제거 |
 | error.go | `APIError` | 없음 | cli 버전 그대로 |
 | admin.go (`AdminClient`) | `ListMembers`(페이징), `GetMember`, `ListOrganizations` | 별도 패키지 `internal/adminapi`에 `FetchOrganizations`만 존재 | cli 버전(상위 집합) 채택, agent의 `adminapi` 패키지는 폐기 |
 | member.go | `Member`(self, `GetMe`) | `Member`(project member + gitlab 연동 필드, `FetchMembers`) | 이름 충돌 회피: cli의 self 타입을 `Me`로 개명, agent의 project member 타입이 `Member`를 그대로 사용 |
 | project.go | `ListProjects`/`GetProject`(`ProjectDetail`, 상위집합)/`CreateProject` | `FetchProject`(`Project{ID,Code}`, 동일 엔드포인트의 부분집합) | agent의 `FetchProject`/`Project`는 폐기 — `GetProject`가 완전히 대체 |
 | tag.go | `Tag`(Color/TagGroup 포함)/`ListTags`/`GetTag`/`CreateTag`/`UpdateTagGroup` | `FetchProjectTags`(전체 페이지 순회, `TagDef{ID,Name,Color}`) | `TagDef` 폐기. 전체 순회 편의 함수를 `FetchAllProjectTags`로 재구현(`Tag` 반환) |
 | task.go | `Post`/`ProjectInfo`/Create·Update·SetWorkflow·SetDone·FetchPostByNumber·ResolvePost·ListPosts·GetPost | `Task`/`TaskUser`/`Tag{ID}`/`CreateTask`/`FetchTaskByNumber`/`FetchTasks`/`FetchTaskDetail` | 둘 다 유지(용도가 다름: CLI 표시용 vs 수집기 저장용). `taskNumberSuffix` 중복 제거, agent의 `Tag{ID}`는 `TaskTag`로 개명(cli `Tag`와 충돌 회피), `CreateTask`는 `CreatePost`와 동일 엔드포인트라 폐기. **`FetchTaskByNumber`는 버그(`postNumberFrom/To` 무시됨)를 cli와 동일한 `postNumber` 정확매치로 수정** |
-| post_comment.go | `CreatePostComment` 등 CRUD | task.go 안의 `PostComment` 메서드가 동일 엔드포인트를 호출 | agent의 `PostComment`는 폐기, `CreatePostComment`로 대체 |
+| post_comment.go | `CreatePostComment` 등 CRUD (Delete 제외) | task.go 안의 `PostComment` 메서드가 동일 엔드포인트를 호출 | agent의 `PostComment`는 폐기, `CreatePostComment`로 대체. `DeletePostComment`는 삭제 미제공 정책에 따라 제거 |
 | messenger.go | `MessengerChannel`(Title/Status 포함)/`ListMessengerChannels`/`SendChannelMessage`(id 반환)/`SendDirectMessage`(id 반환) | `MessengerChannel`(축소판)/`FetchChannels`/`SendChannelMessage`(무반환, pacing)/`SendDM`(무반환) | cli 버전(상위집합)을 채택하고 pacing만 흡수. agent의 `FetchChannels`/`SendDM`/agent판 `SendChannelMessage`는 폐기 |
-| wiki.go / wiki_comment.go | 있음 | 없음 | 그대로 이관 |
+| wiki.go / wiki_comment.go | 있음 (Delete 제외) | 없음 | 그대로 이관. `DeleteWikiPage`/`DeleteWikiComment`는 삭제 미제공 정책에 따라 제거 |
 
 ### 발견된 버그: `FetchTaskByNumber`의 `postNumberFrom`/`postNumberTo`
 
@@ -83,6 +83,7 @@ cli는 GitLab 연동이 없어 이 패키지의 현재 소비자는 agent뿐이�
 - `doHTTP`를 공유 헬퍼로 유지하는 이유: `AdminClient`가 일반 `Client`와 다른 host/token을 쓰지만 응답 처리(>=400 응답을 `APIError`로 변환)는 동일해야 하기 때문이다 (cli `client.go` 기존 주석 근거).
 - pacing은 opt-in이어야 한다: cli는 대화형 단발 명령 실행이라 페이싱이 불필요하고, agent는 메신저 대량 발송 시에만 필요하다. 기본값 off, `WithSendPacing` 류의 옵션으로만 활성화한다.
 - `pkg/gitlab`은 지금 당장 2번째 소비자가 없지만, 사용자 판단으로 향후 재사용을 대비해 미리 분리해두기로 했다.
+- **삭제(Delete) 기능은 제공하지 않는다** — 이 저장소 고유의 지침(`CLAUDE.md` 참고). cli에서 이관했던 `DeletePostComment`/`DeleteWikiPage`/`DeleteWikiComment`와 그 기반이던 `client.go`의 `delete` 헬퍼를 제거했다. 삭제가 필요한 소비 프로젝트는 자체적으로 처리한다.
 
 ## 공유 표준
 

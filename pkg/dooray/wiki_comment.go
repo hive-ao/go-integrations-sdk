@@ -126,14 +126,3 @@ func (c *Client) UpdateWikiComment(wikiID, pageID, commentID, content string) er
 	}
 	return nil
 }
-
-// DeleteWikiComment permanently deletes a wiki comment. Dooray has no
-// undo/trash for this operation.
-func (c *Client) DeleteWikiComment(wikiID, pageID, commentID string) error {
-	u := c.wikiCommentBase(wikiID, pageID) + "/" + commentID
-	_, err := c.delete(u)
-	if err != nil {
-		return fmt.Errorf("delete wiki comment: %w", err)
-	}
-	return nil
-}
