@@ -1,16 +1,18 @@
 # go-integrations-sdk
 
-사내 도구들이 공통으로 쓰는 외부 시스템 연동 클라이언트를 모아둔 멀티 모듈 저장소다. `go-dooray-cli`, `go-dooray-hub`(agent)에 중복 구현되어 있던 Dooray API 클라이언트를 통합하며 시작했고, 향후 GitLab 등 다른 연동도 이 저장소 아래 패키지로 추가한다.
+사내 도구들이 공통으로 쓰는 외부 시스템 연동 클라이언트를 모아둔 멀티 모듈 저장소다. `go-dooray-cli`/`go-dooray-hub`(agent)에 중복 구현되어 있던 Dooray API 클라이언트, `go-gitlab-cli`/agent에 중복 구현되어 있던 GitLab API 클라이언트를 통합했다. 향후 다른 연동도 이 저장소 아래 패키지로 추가한다.
 
 ## 구조
 
 ```
 go-integrations-sdk/
-├── go.work              # pkg/* 워크스페이스 정의
+├── go.work              # pkg/* 워크스페이스 정의 (커밋 대상 — 이 저장소 내부 경로만 참조)
 └── pkg/
-    ├── dooray/          # Dooray API 클라이언트 (업무·메신저·멤버·조직·위키·어드민)
-    └── gitlab/          # GitLab API 클라이언트 + 웹훅 이벤트 타입
+    ├── dooray/          # Dooray API 클라이언트 (업무·메신저·멤버·조직·위키·어드민). 외부 의존성 없음
+    └── gitlab/          # xanzy/go-gitlab 기반 GitLab API 헬퍼 (프로젝트·그룹·MR·댓글·discussion·파일·브랜치 보호·웹훅·사용자 이벤트)
 ```
+
+**삭제(Delete) 기능은 제공하지 않는다** — 이 저장소 고유 지침. 자세한 내용은 `CLAUDE.md` 참고.
 
 각 `pkg/<name>`은 독립된 Go 모듈이다(자체 `go.mod`). 필요한 패키지만 선택해서 받을 수 있다.
 
