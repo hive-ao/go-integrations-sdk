@@ -14,12 +14,14 @@
 
 ```
 go-integrations-sdk/
-├── go.work                  # 이 저장소 내부 경로(pkg/dooray, pkg/gitlab)만 참조 — 커밋 대상
+├── go.work                  # 이 저장소 내부 경로(pkg/dooray, pkg/gitlab, pkg/grafana)만 참조 — 커밋 대상
 └── pkg/
     ├── dooray/
     │   └── go.mod           # module gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/dooray
-    └── gitlab/
-        └── go.mod           # module gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/gitlab
+    ├── gitlab/
+    │   └── go.mod           # module gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/gitlab
+    └── grafana/
+        └── go.mod           # module gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/grafana
 ```
 
 이 `go.work`는 저장소 자신의 하위 경로만 가리키므로 어느 클론에서도 유효하다 — `go-monorepo.md`의 기본 원칙대로 커밋한다. **커밋하지 않는 것은 이것과 별개로, 소비 프로젝트(cli/agent) 쪽에서 이 SDK를 형제 디렉터리로 오버레이할 때 쓰는 로컬 전용 `go.work`다** (아래 "설치·버전 전략" 참고) — 그건 저장소 밖 경로(`../go-integrations-sdk/...`)를 가리켜 클론마다 유효성이 달라지기 때문이다.
@@ -32,6 +34,7 @@ go-integrations-sdk/
 |---|---|---|
 | pkg/dooray | Dooray 업무·메신저·멤버·조직·위키·어드민 API 클라이언트 + 프로젝트 웹훅(등록·수신 페이로드 파싱). 외부 의존성 없음(순수 표준 라이브러리) | 이관 완료 (`go build`/`go vet`/`go test` 통과) |
 | pkg/gitlab | `xanzy/go-gitlab` 기반 GitLab API 헬퍼(프로젝트·그룹·MR·댓글·discussion·파일·브랜치 보호·웹훅·사용자 이벤트) | 이관 완료 (`go build`/`go vet` 통과). 소비자 후보: go-gitlab-cli, go-dooray-hub(agent) |
+| pkg/grafana | Grafana Alerting 웹훅(컨택트 포인트) 수신 페이로드 파싱(`ParseWebhook`). 외부 의존성 없음(순수 표준 라이브러리) | 신규 작성 완료 (`go build`/`go vet`/`go test` 통과). 소비자 후보: go-dooray-hub(agent) |
 
 cli/agent 쪽 go.mod 전환(이 SDK를 실제로 import하도록 바꾸는 작업)은 아직 하지 않았다 — 이 저장소 안의 코드만 완성된 상태다.
 
@@ -84,20 +87,32 @@ go-dooray-agent가 지금 처리하는 웹훅은 GitLab → agent 방향뿐이�
 
 **의존성 경고**: `github.com/xanzy/go-gitlab`은 deprecated 상태이며 공식적으로 `gitlab.com/gitlab-org/api/client-go`로 이전을 권고한다. go-gitlab-cli가 이미 xanzy 버전(v0.108.0)에 고정되어 있어 이 SDK도 동일 버전으로 맞췄다 — 마이그레이션은 go-gitlab-cli와 SDK가 함께 진행해야 하는 별도 작업으로 남겨둔다.
 
+### pkg/grafana 신설
+
+go-dooray-agent가 이미 `internal/grafana`에 Grafana Alerting 웹훅 처리를 구현해 두고 있었다(수신 → dedup → DB 저장 → Dooray 알림 → Loki 로그 enrich). 이 중 `pkg/dooray`의 웹훅 지원과 같은 성격 — 페이로드 타입 + 파싱 함수 — 만 신규로 SDK에 이관했다(사용자 확인, 2026-07-10).
+
+- `GrafanaWebhook`/`Alert`: agent의 `internal/grafana/webhook.go`에 있던 타입을 그대로 이관. Grafana Alerting의 Prometheus Alertmanager 호환 웹훅 포맷이다.
+- `ParseWebhook(payload []byte) (*GrafanaWebhook, error)`: agent의 `internal/grafana/handler.go`가 `ServeHTTP` 안에서 인라인으로 하던 형식 검증(status가 firing/resolved인지, alerts가 비어있지 않은지)을 SDK 함수로 흡수했다. Grafana 웹훅 엔드포인트는 보통 무인증이라, 이 검증으로 무관한 요청을 파싱 단계에서 걸러낼 수 있다.
+- `pkg/dooray/webhook.go`와 달리 이벤트 타입 분기가 없다 — Dooray는 `hookEventType`에 따라 9종의 서로 다른 페이로드 모양이 오지만, Grafana Alerting 웹훅은 단일 페이로드 모양(`alerts[]` 안에 상태별 alert들이 묶여 온다)이라 `ParseWebhook`이 곧바로 구조체 하나를 반환한다.
+- agent의 `processor.go`/`enricher.go`/`explore.go`/`store/grafana.go`(dedup, DB 저장, 알림 큐, Loki 로그 enrich, Explore 딥링크 생성)는 이관하지 않았다 — agent 고유 비즈니스 로직이고, 이 SDK는 HTTP 서버·저장소를 두지 않는다는 기존 원칙(`services/` 없음)과 같은 맥락이다.
+- Grafana 쪽에 컨택트 포인트(웹훅 URL)를 등록하는 API 호출은 이 SDK에 없다 — go-dooray-agent도 이를 API로 등록하지 않고 Grafana UI/provisioning으로 수동 설정하는 방식이라, `pkg/dooray/hook.go`의 `CreateProjectHook` 같은 등록 함수를 대응시킬 근거가 없었다.
+- go-dooray-agent가 실제로 이 SDK의 `pkg/grafana`를 쓰도록 전환하는 작업(handler.go가 자체 파싱 대신 `grafana.ParseWebhook`을 호출하도록 변경)은 이번 범위에 포함하지 않았다(사용자 확인, 2026-07-10) — 이 저장소 안의 코드만 완성된 상태다.
+
 ## 설치·버전 전략
 
-- `pkg/dooray`, `pkg/gitlab`은 각각 독립 go.mod → 독립 버전 태그(`pkg/dooray/vX.Y.Z`, `pkg/gitlab/vX.Y.Z`)로 관리한다. 소비 프로젝트는 필요한 서브모듈만 받는다 (go-dooray-cli는 `pkg/dooray`만, go-dooray-hub(agent)는 둘 다, go-gitlab-cli는 `pkg/gitlab`만).
+- `pkg/dooray`, `pkg/gitlab`, `pkg/grafana`는 각각 독립 go.mod → 독립 버전 태그(`pkg/dooray/vX.Y.Z`, `pkg/gitlab/vX.Y.Z`, `pkg/grafana/vX.Y.Z`)로 관리한다. 소비 프로젝트는 필요한 서브모듈만 받는다 (go-dooray-cli는 `pkg/dooray`만, go-dooray-hub(agent)는 셋 다 후보, go-gitlab-cli는 `pkg/gitlab`만).
 - 소비 프로젝트의 committed go.mod에는 원격 태그 버전을 `require`한다.
 - 로컬 개발 중에는 `go-integrations-sdk`와 소비 프로젝트(go-dooray-cli, go-dooray-hub, go-gitlab-cli)가 같은 상위 디렉터리(`devtools/`)의 형제 폴더라는 점을 이용해 `go.work`로 로컬 경로를 오버레이한다. 이 오버레이용 `go.work`는 개인 개발 환경 전용이며 커밋하지 않는다(이 저장소 자신의 `go.work`와는 별개 — "저장소 구조" 참고).
 - private GitLab이므로 `GOPRIVATE=gitlab.frefins.link/*`가 로컬 env와 CI 변수 양쪽에 필요하다. git 인증은 로컬은 기존 HTTPS + macOS Keychain 자격증명을 그대로 사용한다(이미 push/fetch가 인증 프롬프트 없이 동작 확인, 2026-07-09) — 별도 SSH `insteadOf` 재작성은 불필요. CI는 로컬 Keychain을 쓸 수 없으므로 deploy token 기반 `insteadOf`를 사용한다.
-- 이 저장소 자신의 CI(`.gitlab-ci.yml`, 2026-07-09 신설)는 소비 프로젝트들과 달리 `before_script`(GOPRIVATE·deploy token)가 없다 — `pkg/dooray`는 외부 의존성이 없고 `pkg/gitlab`은 공개 저장소인 `github.com/xanzy/go-gitlab`만 의존해서, 이 저장소 자체가 다른 `gitlab.frefins.link/*` private 모듈을 참조하지 않기 때문이다. CI 러너 이미지(`gitlab-runner-base`)에 `make`가 없어(최초 시도 시 `make: command not found`로 실패) `Makefile`의 `vet`/`test`/`build` 타깃과 동일한 동작을 셸 `for` 루프로 직접 실행한다(`pkg/dooray`, `pkg/gitlab` 순회) — `Makefile`은 로컬 개발용으로만 남아 있고 CI는 셸 루프를 쓴다.
+- 이 저장소 자신의 CI(`.gitlab-ci.yml`, 2026-07-09 신설)는 소비 프로젝트들과 달리 `before_script`(GOPRIVATE·deploy token)가 없다 — `pkg/dooray`/`pkg/grafana`는 외부 의존성이 없고 `pkg/gitlab`은 공개 저장소인 `github.com/xanzy/go-gitlab`만 의존해서, 이 저장소 자체가 다른 `gitlab.frefins.link/*` private 모듈을 참조하지 않기 때문이다. CI 러너 이미지(`gitlab-runner-base`)에 `make`가 없어(최초 시도 시 `make: command not found`로 실패) `Makefile`의 `vet`/`test`/`build` 타깃과 동일한 동작을 셸 `for` 루프로 직접 실행한다(`pkg/dooray`, `pkg/gitlab`, `pkg/grafana` 순회) — `Makefile`은 로컬 개발용으로만 남아 있고 CI는 셸 루프를 쓴다.
 
 ## 현재 구현 한계
 
 - `pkg/dooray`, `pkg/gitlab` 코드 이관과 `go build`/`go vet`/`go test` 검증까지 완료했다. 버전 태그는 아직 찍지 않았다.
+- `pkg/grafana`는 신규 작성 완료(`go build`/`go vet`/`go test` 통과), 버전 태그는 아직 찍지 않았다. go-dooray-agent가 이 패키지를 실제로 사용하도록 전환하는 작업은 아직 하지 않았다 — agent의 `internal/grafana/handler.go`는 여전히 자체 파싱 로직을 쓴다.
 - 소비 프로젝트(go-dooray-cli, go-dooray-hub, go-gitlab-cli) 쪽 go.mod 전환·기존 코드(`internal/dooray`, `internal/gitlabapi`, `internal/gitlab`, `internal/adminapi`, go-gitlab-cli의 `internal/api`) 제거는 아직 하지 않았다 — 각 프로젝트에서 별도로 진행한다.
 - 그 전환 작업 때 반영해야 할 것:
-  - go-dooray-agent: 폐기된 Dooray 메서드(`FetchProject`→`GetProject`, `FetchProjectTags`→`FetchAllProjectTags`, `CreateTask`→`CreatePost`, `PostComment`→`CreatePostComment`, `FetchChannels`→`ListMessengerChannels`, `SendDM`/구`SendChannelMessage`→`SendDirectMessage`/신`SendChannelMessage`)를 새 이름으로 변경. GitLab 쪽도 손수-구현 타입(`internal/gitlabapi.User` 등)을 xanzy 타입으로 교체하고, 웹훅 핸들러(`internal/webhook`)를 xanzy의 `ParseWebhook`/`PushEvent` 등으로 교체.
+  - go-dooray-agent: 폐기된 Dooray 메서드(`FetchProject`→`GetProject`, `FetchProjectTags`→`FetchAllProjectTags`, `CreateTask`→`CreatePost`, `PostComment`→`CreatePostComment`, `FetchChannels`→`ListMessengerChannels`, `SendDM`/구`SendChannelMessage`→`SendDirectMessage`/신`SendChannelMessage`)를 새 이름으로 변경. GitLab 쪽도 손수-구현 타입(`internal/gitlabapi.User` 등)을 xanzy 타입으로 교체하고, 웹훅 핸들러(`internal/webhook`)를 xanzy의 `ParseWebhook`/`PushEvent` 등으로 교체. Grafana 쪽은 `internal/grafana/webhook.go`(타입)를 제거하고 `handler.go`가 `pkg/grafana.ParseWebhook`을 호출하도록 변경.
   - go-gitlab-cli: `internal/api`를 `pkg/gitlab` 호출로 교체. `ResolveUserID`/`resolveGroupID`의 캐싱을 SDK 밖(자신의 `internal/cache`로 SDK 호출을 감싸는 방식)으로 유지. `DeleteComment`/`DeleteDiscussion`을 쓰던 `comment/delete.go`/`discussion/delete.go` 커맨드는 SDK가 제공하지 않으므로 별도 처리 필요(CLI 자체에서 xanzy를 직접 호출하도록 남기거나, 삭제 커맨드 자체를 재검토).
 
 ## 비자명한 설계 결정
@@ -114,5 +129,5 @@ go-dooray-agent가 지금 처리하는 웹훅은 GitLab → agent 방향뿐이�
 - 각 `pkg/<name>`은 독립 go.mod, module path는 `gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/<name>`.
 - go 지시어는 소비 프로젝트 중 낮은 버전(go-dooray-cli의 1.25.0)에 맞춰 하위 호환을 유지한다.
 - 저자 블록 관례를 유지한다 (`// @author Seok Kyun. Choi.` / `// @since ...`).
-- `pkg/dooray`는 외부 의존성 없음(표준 라이브러리만), `pkg/gitlab`은 `xanzy/go-gitlab`에 의존 — 도메인마다 적절한 기반이 다르므로 이 저장소 전체에 "외부 의존성 금지" 같은 획일적 규칙을 두지 않는다.
+- `pkg/dooray`/`pkg/grafana`는 외부 의존성 없음(표준 라이브러리만), `pkg/gitlab`은 `xanzy/go-gitlab`에 의존 — 도메인마다 적절한 기반이 다르므로 이 저장소 전체에 "외부 의존성 금지" 같은 획일적 규칙을 두지 않는다.
 - 삭제(Delete) 기능은 제공하지 않는다 (`CLAUDE.md` 참고). `pkg/gitlab`도 동일하게 적용되어 `DeleteComment`/`DeleteDiscussion`을 제외했다.

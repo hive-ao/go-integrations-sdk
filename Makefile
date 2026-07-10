@@ -1,4 +1,4 @@
-PKGS    := pkg/dooray pkg/gitlab
+PKGS    := pkg/dooray pkg/gitlab pkg/grafana
 MODULES := $(PKGS)
 
 build:
