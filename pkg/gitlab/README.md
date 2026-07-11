@@ -64,6 +64,31 @@ MR 삭제 엔드포인트는 감싸지 않는다 — 대부분 `CloseMergeReques
 | `CreateComment(client, projectPath string, iid int, body string) (*gitlab.Note, error)` | 댓글 작성 |
 | `UpdateComment(client, projectPath string, iid, noteID int, body string) (*gitlab.Note, error)` | 댓글 수정 |
 
+### 이슈 (issue.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ListIssues(client, in ListIssuesInput) ([]*gitlab.Issue, *gitlab.Response, error)` | 프로젝트 단위 이슈 목록 조회 |
+| `ListGroupIssues(client, in ListGroupIssuesInput) ([]*gitlab.Issue, *gitlab.Response, error)` | 그룹 전체(하위 프로젝트 포함) 이슈 목록 조회 |
+| `GetIssue(client, projectPath string, iid int) (*gitlab.Issue, error)` | 이슈 상세 조회 |
+| `CreateIssue(client, in CreateIssueInput) (*gitlab.Issue, error)` | 이슈 생성. `Assignees []string`으로 다중 담당자 지정 가능 |
+| `UpdateIssue(client, projectPath string, iid int, in UpdateIssueInput) (*gitlab.Issue, error)` | 제목/설명/담당자/라벨/마일스톤/confidential/마감일 수정 |
+| `CloseIssue(client, projectPath string, iid int) (*gitlab.Issue, error)` | 이슈 닫기 |
+| `ReopenIssue(client, projectPath string, iid int) (*gitlab.Issue, error)` | 이슈 재오픈 |
+
+이슈 삭제(`DeleteIssue`) 엔드포인트는 감싸지 않는다 — 삭제 미제공 정책(아래 참고) 때문이다.
+
+### 이슈 댓글 (issue_comment.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ListIssueComments(client, in ListIssueCommentsInput) ([]*gitlab.Note, *gitlab.Response, error)` | 이슈 댓글 목록 조회 |
+| `GetIssueComment(client, projectPath string, iid, noteID int) (*gitlab.Note, error)` | 댓글 상세 조회 |
+| `CreateIssueComment(client, projectPath string, iid int, body string) (*gitlab.Note, error)` | 댓글 작성 |
+| `UpdateIssueComment(client, projectPath string, iid, noteID int, body string) (*gitlab.Note, error)` | 댓글 수정 |
+
+이슈는 diff/파일/라인 컨텍스트가 없어 `discussion.go`(MR 인라인 댓글) 같은 position 기반 API를 두지 않는다 — flat 댓글(Notes API)만 지원한다.
+
 ### Discussion — 인라인 코드리뷰 댓글 (discussion.go)
 
 | 함수 | 설명 |
@@ -115,7 +140,7 @@ MR 삭제 엔드포인트는 감싸지 않는다 — 대부분 `CloseMergeReques
 
 ## 삭제(Delete) 기능은 제공하지 않는다
 
-이 SDK 고유 정책이다 (`../../CLAUDE.md` 참고). `DeleteComment`/`DeleteDiscussion`/`DeleteProject`/`DeleteGroup` 등은 감싸지 않는다 — 필요한 소비 프로젝트는 xanzy/go-gitlab을 직접 호출해 자체 구현한다.
+이 SDK 고유 정책이다 (`../../CLAUDE.md` 참고). `DeleteComment`/`DeleteDiscussion`/`DeleteProject`/`DeleteGroup`/`DeleteIssue` 등은 감싸지 않는다 — 필요한 소비 프로젝트는 xanzy/go-gitlab을 직접 호출해 자체 구현한다.
 
 ## 의존성 경고
 
