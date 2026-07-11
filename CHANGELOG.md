@@ -2,7 +2,7 @@
 
 ## 2026-07-11
 
-`pkg/gitlab`에 `BranchExists` 추가 — go-dooray-agent 커밋 카운터를 develop/main 브랜치 기준으로 좁히는 작업에서 사용. 상세 내용은 `changelog/20260711.md` 참고.
+`pkg/gitlab`에 `BranchExists` 추가 — go-dooray-agent 커밋 카운터를 develop/main 브랜치 기준으로 좁히는 작업에서 사용. `pkg/gitlab`에 이슈(Issue) 연동 추가(`issue.go`/`issue_comment.go`) — mr.go/comment.go 패턴을 미러링해 조회/생성/수정/닫기/재오픈/댓글 API를 xanzy `IssuesService`/`NotesService` 위에 구현. 상세 내용은 `changelog/20260711.md` 참고.
 
 ## 2026-07-10
 
