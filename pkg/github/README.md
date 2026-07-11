@@ -87,6 +87,17 @@ GitHub는 PR을 이슈로도 취급해 대화형 댓글이 Issues API를 공유�
 | `ListReviewComments(ctx, client, in ListReviewCommentsInput) ([]*github.PullRequestComment, *github.Response, error)` | 인라인 diff 댓글 목록 조회 |
 | `CreateReview(ctx, client, in CreateReviewInput) (*github.PullRequestReview, error)` | 리뷰 제출(`in.Event`로 APPROVE/REQUEST_CHANGES/COMMENT 지정), `in.Comments`로 파일·줄 지정 인라인 댓글 포함 가능 |
 
+### 라벨 (label.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ListLabels(ctx, client, in ListLabelsInput) ([]*github.Label, *github.Response, error)` | 저장소에 정의된 라벨 목록 조회 |
+| `GetLabel(ctx, client, owner, repo, name string) (*github.Label, error)` | 라벨 단건 조회 |
+| `CreateLabel(ctx, client, in CreateLabelInput) (*github.Label, error)` | 라벨 생성. `Name`/`Color` 필수 |
+| `UpdateLabel(ctx, client, owner, repo, name string, in UpdateLabelInput) (*github.Label, error)` | 라벨 수정. `in.NewName`을 지정하면 이름 변경도 겸한다 |
+
+GitHub 라벨은 저장소 단위로만 존재한다 — `pkg/gitlab`의 그룹 라벨 같은 공유 개념이 없다. `priority`(GitLab 라벨의 이슈보드 정렬용 필드)에 대응하는 개념도 없다. 라벨 삭제 엔드포인트는 감싸지 않는다 — 삭제 미제공 정책(아래 참고) 때문이다.
+
 ### 웹훅 (webhook.go)
 
 | 함수 | 설명 |
