@@ -14,10 +14,12 @@
 
 ```
 go-integrations-sdk/
-├── go.work                  # 이 저장소 내부 경로(pkg/dooray, pkg/gitlab, pkg/grafana)만 참조 — 커밋 대상
+├── go.work                  # 이 저장소 내부 경로(pkg/dooray, pkg/github, pkg/gitlab, pkg/grafana)만 참조 — 커밋 대상
 └── pkg/
     ├── dooray/
     │   └── go.mod           # module gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/dooray
+    ├── github/
+    │   └── go.mod           # module gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/github
     ├── gitlab/
     │   └── go.mod           # module gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/gitlab
     └── grafana/
@@ -33,6 +35,7 @@ go-integrations-sdk/
 | 패키지 | 역할 | 상태 |
 |---|---|---|
 | pkg/dooray | Dooray 업무·메신저·멤버·조직·위키·어드민 API 클라이언트 + 프로젝트 웹훅(등록·수신 페이로드 파싱). 외부 의존성 없음(순수 표준 라이브러리) | 이관 완료 (`go build`/`go vet`/`go test` 통과) |
+| pkg/github | `google/go-github` 기반 GitHub API 헬퍼(저장소·이슈·PR·PR 댓글·PR 리뷰·웹훅) | 신규 작성 완료 (`go build`/`go vet` 통과, 테스트 파일 없음). 소비자 후보: go-github-cli(아직 미생성) |
 | pkg/gitlab | `xanzy/go-gitlab` 기반 GitLab API 헬퍼(프로젝트·그룹·MR·댓글·discussion·파일·브랜치 조회/보호·웹훅·사용자·이벤트) | 이관 완료 (`go build`/`go vet` 통과). 소비자 후보: go-gitlab-cli, go-dooray-hub(agent) |
 | pkg/grafana | Grafana Alerting 웹훅(컨택트 포인트) 수신 페이로드 파싱(`ParseWebhook`). 외부 의존성 없음(순수 표준 라이브러리) | 신규 작성 완료 (`go build`/`go vet`/`go test` 통과). 소비자 후보: go-dooray-hub(agent) |
 
@@ -88,6 +91,21 @@ go-dooray-agent가 지금 처리하는 웹훅은 GitLab → agent 방향뿐이�
 
 **의존성 경고**: `github.com/xanzy/go-gitlab`은 deprecated 상태이며 공식적으로 `gitlab.com/gitlab-org/api/client-go`로 이전을 권고한다. go-gitlab-cli가 이미 xanzy 버전(v0.108.0)에 고정되어 있어 이 SDK도 동일 버전으로 맞췄다 — 마이그레이션은 go-gitlab-cli와 SDK가 함께 진행해야 하는 별도 작업으로 남겨둔다.
 
+### pkg/github 신설
+
+향후 소비 프로젝트(go-github-cli, 아직 미생성)를 위해 신설했다. `pkg/gitlab`처럼 이관할 기존 코드가 없다 — 형제 저장소(go-dooray-agent, go-dooray-cli, go-gitlab-cli, go-git-multi-cli, go-devopsman, ops-console, go-dashboard, go-mcp-server, go-claude-cli) 전수 확인 결과 GitHub API 연동 코드가 전무해 전부 신규 작성했다(사용자 확인, 2026-07-11). 상세 계획은 `docs/work-20260711.md`(2번째 절) 참고.
+
+- 기반 라이브러리는 `google/go-github/v69 v69.2.0`으로 고정했다 — 지식 컷오프에 너무 가깝지 않은 안정 버전(사용자 확인). `xanzy/go-gitlab`과 달리 deprecated 경고는 없다.
+- **함수 인자 순서가 `pkg/gitlab`과 다르다**: `pkg/gitlab`은 `client *gitlab.Client`가 첫 인자지만, `pkg/github`은 모든 함수가 `ctx context.Context`를 첫 인자로, `client *github.Client`를 두 번째 인자로 받는다. go-github의 모든 API 호출이 `ctx`를 요구하는 관례를 그대로 따른 결과다(xanzy/go-gitlab은 `ctx`를 요구하지 않음).
+- client.go: `NewClient(token string, timeoutSeconds int) (*github.Client, error)`. 공개 github.com 전용으로 단순화 — GitHub Enterprise(자체 호스팅) baseURL 파라미터는 넣지 않는다(사용자 확인, YAGNI — `pkg/gitlab`의 host 파라미터는 사내 GitLab 전용이라 필수였지만 GitHub는 다름). 빈 토큰만 에러로 취급한다.
+- repo.go: `ListRepos`(조직/사용자/인증된 사용자 범위)/`GetRepo`/`CreateRepo`.
+- issue.go / issue_comment.go: `pkg/gitlab`의 동명 파일과 대칭 — `ListIssues`/`GetIssue`/`CreateIssue`/`UpdateIssue`/`CloseIssue`/`ReopenIssue`, `ListIssueComments`/`GetIssueComment`/`CreateIssueComment`/`UpdateIssueComment`. GitHub의 Issue Comments API는 시스템 이벤트(라벨 변경 등)를 별도 Timeline API로 분리해두어 `pkg/gitlab`의 `IncludeSystem` 필터에 대응하는 것이 없다. 담당자는 GitHub API가 사용자명을 그대로 받아(`Assignees []string`), `pkg/gitlab`처럼 `ResolveUserID`로 숫자 ID 변환하는 과정이 필요 없다.
+- pr.go: `ListPullRequests`/`GetPullRequest`/`CreatePullRequest`/`UpdatePullRequest`/`ClosePullRequest` — `pkg/gitlab`의 mr.go와 대칭. **Merge/Squash/Rebase 실행은 포함하지 않는다** — mr.go도 병합 API를 감싸지 않고 Close까지만 제공하므로 대칭을 유지했다(사용자 확인).
+- pr_comment.go: GitHub는 PR을 이슈로도 취급해 대화형 댓글이 Issues API를 공유한다 — `ListPullRequestComments`/`GetPullRequestComment`/`CreatePullRequestComment`/`UpdatePullRequestComment`는 issue_comment.go의 동명 함수를 그대로 위임 호출한다.
+- pr_review.go: `pkg/gitlab`의 discussion.go(diff 위치 기반 인라인 댓글)와 대응 — `ListReviewComments`, `CreateReview`(라인 지정 인라인 댓글 포함). discussion.go와 달리 커스텀 결과 타입을 만들지 않고 go-github의 `*github.PullRequestComment`/`*github.PullRequestReview`를 그대로 반환한다 — go-github의 타입이 이미 Path/Line/Body를 평평하게 노출해 discussion.go처럼 xanzy의 중첩 discussion 구조를 감쌀 필요가 없었다.
+- webhook.go: `ApplyWebhooks`(저장소 웹훅 선언적 등록, `pkg/gitlab`과 동일 패턴) + `ValidateAndParseWebhook(r *http.Request, secret string) (any, error)`. **`pkg/gitlab`의 "페이로드 파싱은 감싸지 않는다" 원칙과 다르게 이번엔 감싼다** — GitLab 웹훅은 서명 검증이 없어 `gitlab.ParseWebhook` 직접 호출로 충분했지만, GitHub 웹훅은 HMAC 서명 검증(`X-Hub-Signature-256`)이 필수라 `go-github`의 `ValidatePayload`+`ParseWebHook`을 한 번에 묶는 실질적인 조합 가치가 있다(사용자 확인, 2026-07-11).
+- 범위 밖: PR Merge/Squash/Rebase 실행, 브랜치 보호, GitHub Actions/워크플로우, Release, Organization/Team 관리, `Delete*`류 전부(삭제 미제공 정책). go-github-cli 요구사항이 구체화되면 별도 작업으로 추가한다.
+
 ### pkg/grafana 신설
 
 go-dooray-agent가 이미 `internal/grafana`에 Grafana Alerting 웹훅 처리를 구현해 두고 있었다(수신 → dedup → DB 저장 → Dooray 알림 → Loki 로그 enrich). 이 중 `pkg/dooray`의 웹훅 지원과 같은 성격 — 페이로드 타입 + 파싱 함수 — 만 신규로 SDK에 이관했다(사용자 확인, 2026-07-10).
@@ -101,16 +119,17 @@ go-dooray-agent가 이미 `internal/grafana`에 Grafana Alerting 웹훅 처리�
 
 ## 설치·버전 전략
 
-- `pkg/dooray`, `pkg/gitlab`, `pkg/grafana`는 각각 독립 go.mod → 독립 버전 태그(`pkg/dooray/vX.Y.Z`, `pkg/gitlab/vX.Y.Z`, `pkg/grafana/vX.Y.Z`)로 관리한다. 소비 프로젝트는 필요한 서브모듈만 받는다 (go-dooray-cli는 `pkg/dooray`만, go-dooray-hub(agent)는 셋 다 후보, go-gitlab-cli는 `pkg/gitlab`만).
+- `pkg/dooray`, `pkg/github`, `pkg/gitlab`, `pkg/grafana`는 각각 독립 go.mod → 독립 버전 태그(`pkg/dooray/vX.Y.Z`, `pkg/github/vX.Y.Z`, `pkg/gitlab/vX.Y.Z`, `pkg/grafana/vX.Y.Z`)로 관리한다. 소비 프로젝트는 필요한 서브모듈만 받는다 (go-dooray-cli는 `pkg/dooray`만, go-dooray-hub(agent)는 dooray/gitlab/grafana 후보, go-gitlab-cli는 `pkg/gitlab`만, go-github-cli(아직 미생성)는 `pkg/github`만).
 - 소비 프로젝트의 committed go.mod에는 원격 태그 버전을 `require`한다.
 - 로컬 개발 중에는 `go-integrations-sdk`와 소비 프로젝트(go-dooray-cli, go-dooray-hub, go-gitlab-cli)가 같은 상위 디렉터리(`devtools/`)의 형제 폴더라는 점을 이용해 `go.work`로 로컬 경로를 오버레이한다. 이 오버레이용 `go.work`는 개인 개발 환경 전용이며 커밋하지 않는다(이 저장소 자신의 `go.work`와는 별개 — "저장소 구조" 참고).
 - private GitLab이므로 `GOPRIVATE=gitlab.frefins.link/*`가 로컬 env와 CI 변수 양쪽에 필요하다. git 인증은 로컬은 기존 HTTPS + macOS Keychain 자격증명을 그대로 사용한다(이미 push/fetch가 인증 프롬프트 없이 동작 확인, 2026-07-09) — 별도 SSH `insteadOf` 재작성은 불필요. CI는 로컬 Keychain을 쓸 수 없으므로 deploy token 기반 `insteadOf`를 사용한다.
-- 이 저장소 자신의 CI(`.gitlab-ci.yml`, 2026-07-09 신설)는 소비 프로젝트들과 달리 `before_script`(GOPRIVATE·deploy token)가 없다 — `pkg/dooray`/`pkg/grafana`는 외부 의존성이 없고 `pkg/gitlab`은 공개 저장소인 `github.com/xanzy/go-gitlab`만 의존해서, 이 저장소 자체가 다른 `gitlab.frefins.link/*` private 모듈을 참조하지 않기 때문이다. CI 러너 이미지(`gitlab-runner-base`)에 `make`가 없어(최초 시도 시 `make: command not found`로 실패) `Makefile`의 `vet`/`test`/`build` 타깃과 동일한 동작을 셸 `for` 루프로 직접 실행한다(`pkg/dooray`, `pkg/gitlab`, `pkg/grafana` 순회) — `Makefile`은 로컬 개발용으로만 남아 있고 CI는 셸 루프를 쓴다.
+- 이 저장소 자신의 CI(`.gitlab-ci.yml`, 2026-07-09 신설)는 소비 프로젝트들과 달리 `before_script`(GOPRIVATE·deploy token)가 없다 — `pkg/dooray`/`pkg/grafana`는 외부 의존성이 없고 `pkg/gitlab`/`pkg/github`은 각각 공개 저장소인 `github.com/xanzy/go-gitlab`/`github.com/google/go-github`만 의존해서, 이 저장소 자체가 다른 `gitlab.frefins.link/*` private 모듈을 참조하지 않기 때문이다. CI 러너 이미지(`gitlab-runner-base`)에 `make`가 없어(최초 시도 시 `make: command not found`로 실패) `Makefile`의 `vet`/`test`/`build` 타깃과 동일한 동작을 셸 `for` 루프로 직접 실행한다(`pkg/dooray`, `pkg/github`, `pkg/gitlab`, `pkg/grafana` 순회) — `Makefile`은 로컬 개발용으로만 남아 있고 CI는 셸 루프를 쓴다.
 
 ## 현재 구현 한계
 
 - `pkg/dooray`, `pkg/gitlab` 코드 이관과 `go build`/`go vet`/`go test` 검증까지 완료했다. 버전 태그는 아직 찍지 않았다.
 - `pkg/grafana`는 신규 작성 완료(`go build`/`go vet`/`go test` 통과), 버전 태그는 아직 찍지 않았다. go-dooray-agent가 이 패키지를 실제로 사용하도록 전환하는 작업은 아직 하지 않았다 — agent의 `internal/grafana/handler.go`는 여전히 자체 파싱 로직을 쓴다.
+- `pkg/github`는 신규 작성 완료(`go build`/`go vet` 통과, 테스트 파일 없음), 버전 태그는 아직 찍지 않았다. 소비 프로젝트(go-github-cli)가 아직 없어 실사용 검증이 되지 않은 상태다 — go-github-cli를 만들 때 API 형태가 바뀔 수 있다.
 - 소비 프로젝트(go-dooray-cli, go-dooray-hub, go-gitlab-cli) 쪽 go.mod 전환·기존 코드(`internal/dooray`, `internal/gitlabapi`, `internal/gitlab`, `internal/adminapi`, go-gitlab-cli의 `internal/api`) 제거는 아직 하지 않았다 — 각 프로젝트에서 별도로 진행한다.
 - 그 전환 작업 때 반영해야 할 것:
   - go-dooray-agent: 폐기된 Dooray 메서드(`FetchProject`→`GetProject`, `FetchProjectTags`→`FetchAllProjectTags`, `CreateTask`→`CreatePost`, `PostComment`→`CreatePostComment`, `FetchChannels`→`ListMessengerChannels`, `SendDM`/구`SendChannelMessage`→`SendDirectMessage`/신`SendChannelMessage`)를 새 이름으로 변경. GitLab 쪽도 손수-구현 타입(`internal/gitlabapi.User` 등)을 xanzy 타입으로 교체하고, 웹훅 핸들러(`internal/webhook`)를 xanzy의 `ParseWebhook`/`PushEvent` 등으로 교체. Grafana 쪽은 `internal/grafana/webhook.go`(타입)를 제거하고 `handler.go`가 `pkg/grafana.ParseWebhook`을 호출하도록 변경.
@@ -130,5 +149,5 @@ go-dooray-agent가 이미 `internal/grafana`에 Grafana Alerting 웹훅 처리�
 - 각 `pkg/<name>`은 독립 go.mod, module path는 `gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/<name>`.
 - go 지시어는 소비 프로젝트 중 낮은 버전(go-dooray-cli의 1.25.0)에 맞춰 하위 호환을 유지한다.
 - 저자 블록 관례를 유지한다 (`// @author Seok Kyun. Choi.` / `// @since ...`).
-- `pkg/dooray`/`pkg/grafana`는 외부 의존성 없음(표준 라이브러리만), `pkg/gitlab`은 `xanzy/go-gitlab`에 의존 — 도메인마다 적절한 기반이 다르므로 이 저장소 전체에 "외부 의존성 금지" 같은 획일적 규칙을 두지 않는다.
-- 삭제(Delete) 기능은 제공하지 않는다 (`CLAUDE.md` 참고). `pkg/gitlab`도 동일하게 적용되어 `DeleteComment`/`DeleteDiscussion`을 제외했다.
+- `pkg/dooray`/`pkg/grafana`는 외부 의존성 없음(표준 라이브러리만), `pkg/gitlab`은 `xanzy/go-gitlab`, `pkg/github`는 `google/go-github`에 의존 — 도메인마다 적절한 기반이 다르므로 이 저장소 전체에 "외부 의존성 금지" 같은 획일적 규칙을 두지 않는다.
+- 삭제(Delete) 기능은 제공하지 않는다 (`CLAUDE.md` 참고). `pkg/gitlab`은 `DeleteComment`/`DeleteDiscussion`/`DeleteIssue`, `pkg/github`는 `DeleteIssue`/`DeleteComment`/`DeleteRepo`/`DeleteHook` 등을 동일하게 제외했다.

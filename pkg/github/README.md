@@ -1,0 +1,105 @@
+# pkg/github
+
+`github.com/google/go-github/v69`(공식 GitHub API 클라이언트) 위에 얇게 얹은 헬퍼 모음. 향후 go-github-cli가 사용할 저장소·이슈·PR·웹훅 API를 제공한다. `pkg/gitlab`과 마찬가지로 별도 래핑 타입을 만들지 않고 대부분 go-github의 타입(`*github.Repository`, `*github.Issue`, `*github.PullRequest` 등)을 그대로 반환한다.
+
+공개 github.com 전용이다 — GitHub Enterprise(자체 호스팅) baseURL은 지원하지 않는다.
+
+## 사용
+
+```go
+import "context"
+import "github.com/google/go-github/v69/github"
+import sdkgithub "gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/github"
+
+client, err := sdkgithub.NewClient(token, 30) // *github.Client
+issues, resp, err := sdkgithub.ListIssues(context.Background(), client, sdkgithub.ListIssuesInput{Owner: "org", Repo: "repo"})
+```
+
+모든 함수는 `ctx context.Context`를 첫 인자로, `client *github.Client`를 두 번째 인자로 받는 자유 함수(패키지 함수)다 — go-github의 모든 API 호출이 `ctx`를 요구하는 관례를 따른다. `pkg/gitlab`은 xanzy/go-gitlab이 `ctx`를 요구하지 않아 `client`가 첫 인자다 — 두 패키지의 인자 순서 차이는 각 기반 라이브러리의 관례를 따른 결과다.
+
+## API
+
+### 클라이언트 (client.go)
+
+| 함수 | 설명 |
+|---|---|
+| `NewClient(token string, timeoutSeconds int) (*github.Client, error)` | go-github `*github.Client` 생성 |
+
+### 저장소 (repo.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ListRepos(ctx, client, in ListReposInput) ([]*github.Repository, *github.Response, error)` | 저장소 목록 조회. `in.Org`/`in.User` 지정에 따라 조직/사용자/인증된 사용자 범위로 나뉜다 |
+| `GetRepo(ctx, client, owner, repo string) (*github.Repository, error)` | 저장소 조회 |
+| `CreateRepo(ctx, client, in CreateRepoInput) (*github.Repository, error)` | 저장소 생성. `in.Org`가 비어있으면 인증된 사용자 소유로 생성 |
+
+### 이슈 (issue.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ListIssues(ctx, client, in ListIssuesInput) ([]*github.Issue, *github.Response, error)` | 이슈 목록 조회. GitHub API 특성상 PR도 함께 반환되므로 필요시 `IsPullRequest()`로 걸러야 한다 |
+| `GetIssue(ctx, client, owner, repo string, number int) (*github.Issue, error)` | 이슈 상세 조회 |
+| `CreateIssue(ctx, client, in CreateIssueInput) (*github.Issue, error)` | 이슈 생성 |
+| `UpdateIssue(ctx, client, owner, repo string, number int, in UpdateIssueInput) (*github.Issue, error)` | 제목/본문/담당자/라벨/마일스톤 수정 |
+| `CloseIssue(ctx, client, owner, repo string, number int) (*github.Issue, error)` | 이슈 닫기 |
+| `ReopenIssue(ctx, client, owner, repo string, number int) (*github.Issue, error)` | 이슈 재오픈 |
+
+이슈 삭제 엔드포인트는 감싸지 않는다 — 삭제 미제공 정책(아래 참고) 때문이다.
+
+### 이슈 댓글 (issue_comment.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ListIssueComments(ctx, client, in ListIssueCommentsInput) ([]*github.IssueComment, *github.Response, error)` | 이슈 댓글 목록 조회 |
+| `GetIssueComment(ctx, client, owner, repo string, commentID int64) (*github.IssueComment, error)` | 댓글 상세 조회 |
+| `CreateIssueComment(ctx, client, owner, repo string, number int, body string) (*github.IssueComment, error)` | 댓글 작성 |
+| `UpdateIssueComment(ctx, client, owner, repo string, commentID int64, body string) (*github.IssueComment, error)` | 댓글 수정 |
+
+GitHub의 Issue Comments API는 시스템 이벤트(라벨 변경 등)를 별도 Timeline API로 분리해두어, `pkg/gitlab`의 `IncludeSystem` 같은 필터가 필요 없다.
+
+### Pull Request (pr.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ListPullRequests(ctx, client, in ListPullRequestsInput) ([]*github.PullRequest, *github.Response, error)` | PR 목록 조회 |
+| `GetPullRequest(ctx, client, owner, repo string, number int) (*github.PullRequest, error)` | PR 상세 조회 |
+| `CreatePullRequest(ctx, client, in CreatePullRequestInput) (*github.PullRequest, error)` | PR 생성 |
+| `UpdatePullRequest(ctx, client, owner, repo string, number int, in UpdatePullRequestInput) (*github.PullRequest, error)` | 제목/본문/베이스 브랜치 수정 |
+| `ClosePullRequest(ctx, client, owner, repo string, number int) (*github.PullRequest, error)` | PR 닫기(병합 아님) |
+
+Merge/Squash/Rebase 실행 API는 감싸지 않는다 — `pkg/gitlab`의 mr.go도 병합 API를 감싸지 않고 Close까지만 제공하므로 대칭을 유지한다.
+
+### PR 댓글 (pr_comment.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ListPullRequestComments(ctx, client, in ListPullRequestCommentsInput) ([]*github.IssueComment, *github.Response, error)` | PR 대화형 댓글 목록 조회 |
+| `GetPullRequestComment(ctx, client, owner, repo string, commentID int64) (*github.IssueComment, error)` | 댓글 상세 조회 |
+| `CreatePullRequestComment(ctx, client, owner, repo string, number int, body string) (*github.IssueComment, error)` | 댓글 작성 |
+| `UpdatePullRequestComment(ctx, client, owner, repo string, commentID int64, body string) (*github.IssueComment, error)` | 댓글 수정 |
+
+GitHub는 PR을 이슈로도 취급해 대화형 댓글이 Issues API를 공유한다 — 이 파일은 issue_comment.go의 함수를 그대로 위임 호출한다. 인라인 diff 댓글은 pr_review.go를 참고한다.
+
+### PR 리뷰 — 인라인 코드리뷰 댓글 (pr_review.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ListReviewComments(ctx, client, in ListReviewCommentsInput) ([]*github.PullRequestComment, *github.Response, error)` | 인라인 diff 댓글 목록 조회 |
+| `CreateReview(ctx, client, in CreateReviewInput) (*github.PullRequestReview, error)` | 리뷰 제출(`in.Event`로 APPROVE/REQUEST_CHANGES/COMMENT 지정), `in.Comments`로 파일·줄 지정 인라인 댓글 포함 가능 |
+
+### 웹훅 (webhook.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ApplyWebhooks(ctx, client, owner, repo string, hooks []WebhookInput) error` | 저장소 웹훅을 선언적으로 적용(URL 기준으로 기존 웹훅과 비교해 없는 것만 생성) |
+| `ValidateAndParseWebhook(r *http.Request, secret string) (any, error)` | 수신 웹훅의 HMAC 서명(`X-Hub-Signature-256`)을 검증하고 `X-GitHub-Event` 헤더 기준으로 페이로드를 구체 타입(`*github.IssuesEvent` 등)으로 파싱 |
+
+**`pkg/gitlab`과 다르게 이 패키지는 웹훅 페이로드 파싱도 감싼다.** GitLab 웹훅은 서명 검증이 없어 `gitlab.ParseWebhook` 직접 호출로 충분했지만, GitHub 웹훅은 시크릿 기반 HMAC 서명 검증이 필수이기 때문에 검증+파싱을 하나로 묶는 실질적인 조합 가치가 있다.
+
+## 삭제(Delete) 기능은 제공하지 않는다
+
+이 SDK 고유 정책이다 (`../../CLAUDE.md` 참고). `DeleteIssue`/`DeleteComment`/`DeleteRepo`/`DeleteHook` 등은 감싸지 않는다 — 필요한 소비 프로젝트는 go-github를 직접 호출해 자체 구현한다.
+
+## 범위 밖
+
+- PR Merge/Squash/Rebase 실행, 브랜치 보호, GitHub Actions/워크플로우, Release, Organization/Team 관리 — go-github-cli 요구사항이 구체화되면 별도 작업으로 추가한다.
