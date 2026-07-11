@@ -78,6 +78,12 @@ MR 삭제 엔드포인트는 감싸지 않는다 — 대부분 `CloseMergeReques
 |---|---|
 | `GetFileContent(client, projectPath, filePath, ref string) (*FileContent, error)` | 저장소 파일 전체 내용 조회(`ref`로 브랜치·SHA 지정) |
 
+### 브랜치 (branch.go)
+
+| 함수 | 설명 |
+|---|---|
+| `BranchExists(client, projectID int, branch string) (bool, error)` | 브랜치 존재 여부 확인. 404는 에러가 아니라 `false, nil` |
+
 ### 브랜치 보호 (protected_branch.go)
 
 | 함수 | 설명 |
