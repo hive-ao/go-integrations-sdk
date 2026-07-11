@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-07-11
+
+`pkg/gitlab`에 `BranchExists` 추가 — go-dooray-agent 커밋 카운터를 develop/main 브랜치 기준으로 좁히는 작업에서 사용. 상세 내용은 `changelog/20260711.md` 참고.
+
 ## 2026-07-10
 
 `pkg/grafana` 신규 작성. Grafana Alerting 웹훅(컨택트 포인트) 수신 페이로드 파싱(`ParseWebhook`)을 go-dooray-agent의 `internal/grafana`에서 이관했다. 저장·알림·enrich 등 agent 고유 비즈니스 로직은 이관 범위에서 제외. `go build`/`go vet`/`go test` 통과, `go.work`/`Makefile`/CI에 반영. 상세 내용은 `changelog/20260710.md` 참고.
