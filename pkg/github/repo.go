@@ -87,3 +87,29 @@ func CreateRepo(ctx context.Context, client *github.Client, in CreateRepoInput) 
 	}
 	return r, nil
 }
+
+// UpdateRepoInput describes fields to change on an existing repository.
+// Only non-nil fields are sent to GitHub; nil fields leave the existing
+// value untouched.
+type UpdateRepoInput struct {
+	Name          *string
+	Description   *string
+	Private       *bool
+	DefaultBranch *string
+}
+
+// UpdateRepo updates the repository identified by owner/repo.
+func UpdateRepo(ctx context.Context, client *github.Client, owner, repo string, in UpdateRepoInput) (*github.Repository, error) {
+	req := &github.Repository{
+		Name:          in.Name,
+		Description:   in.Description,
+		Private:       in.Private,
+		DefaultBranch: in.DefaultBranch,
+	}
+
+	r, _, err := client.Repositories.Edit(ctx, owner, repo, req)
+	if err != nil {
+		return nil, fmt.Errorf("저장소를 수정할 수 없습니다 (%s/%s): %w", owner, repo, err)
+	}
+	return r, nil
+}
