@@ -35,7 +35,7 @@ go-integrations-sdk/
 | 패키지 | 역할 | 상태 |
 |---|---|---|
 | pkg/dooray | Dooray 업무·메신저·멤버·조직·위키·어드민 API 클라이언트 + 프로젝트 웹훅(등록·수신 페이로드 파싱). 외부 의존성 없음(순수 표준 라이브러리) | 이관 완료 (`go build`/`go vet`/`go test` 통과) |
-| pkg/github | `google/go-github` 기반 GitHub API 헬퍼(저장소·이슈·PR·PR 댓글·PR 리뷰·라벨·웹훅) | 신규 작성 완료 (`go build`/`go vet` 통과, 테스트 파일 없음). 소비자 후보: go-github-cli(아직 미생성) |
+| pkg/github | `google/go-github` 기반 GitHub API 헬퍼(저장소·이슈·PR·PR 변경 파일·PR 댓글·PR 리뷰·라벨·파일 조회·웹훅) | 신규 작성 완료 (`go build`/`go vet` 통과, 테스트 파일 없음). 소비자 후보: go-github-cli(설계 문서 작성, 코드는 아직 없음) |
 | pkg/gitlab | `xanzy/go-gitlab` 기반 GitLab API 헬퍼(프로젝트·그룹·MR·댓글·discussion·파일·브랜치 조회/보호·웹훅·사용자·이벤트) | 이관 완료 (`go build`/`go vet` 통과). 소비자 후보: go-gitlab-cli, go-dooray-hub(agent) |
 | pkg/grafana | Grafana Alerting 웹훅(컨택트 포인트) 수신 페이로드 파싱(`ParseWebhook`). 외부 의존성 없음(순수 표준 라이브러리) | 신규 작성 완료 (`go build`/`go vet`/`go test` 통과). 소비자 후보: go-dooray-hub(agent) |
 
@@ -102,6 +102,8 @@ go-dooray-agent가 지금 처리하는 웹훅은 GitLab → agent 방향뿐이�
 - repo.go: `ListRepos`(조직/사용자/인증된 사용자 범위)/`GetRepo`/`CreateRepo`.
 - issue.go / issue_comment.go: `pkg/gitlab`의 동명 파일과 대칭 — `ListIssues`/`GetIssue`/`CreateIssue`/`UpdateIssue`/`CloseIssue`/`ReopenIssue`, `ListIssueComments`/`GetIssueComment`/`CreateIssueComment`/`UpdateIssueComment`. GitHub의 Issue Comments API는 시스템 이벤트(라벨 변경 등)를 별도 Timeline API로 분리해두어 `pkg/gitlab`의 `IncludeSystem` 필터에 대응하는 것이 없다. 담당자는 GitHub API가 사용자명을 그대로 받아(`Assignees []string`), `pkg/gitlab`처럼 `ResolveUserID`로 숫자 ID 변환하는 과정이 필요 없다.
 - pr.go: `ListPullRequests`/`GetPullRequest`/`CreatePullRequest`/`UpdatePullRequest`/`ClosePullRequest` — `pkg/gitlab`의 mr.go와 대칭. **Merge/Squash/Rebase 실행은 포함하지 않는다** — mr.go도 병합 API를 감싸지 않고 Close까지만 제공하므로 대칭을 유지했다(사용자 확인).
+- pr_diff.go (신규, 2026-07-12): `ListPullRequestFiles` — PR 변경 파일 목록 조회. `go-github`의 `CommitFile`이 `Patch`(파일별 unified diff)를 이미 포함해, `pkg/gitlab`의 discussion.go처럼 `diff_refs`를 별도로 조회할 필요가 없다. go-github-cli 설계(`go-github-cli/docs/design.md`) 과정에서 `mr diff`에 대응하는 기능이 없다는 갭이 확인되어 추가했다(사용자 확인).
+- file.go (신규, 2026-07-12): `GetFileContent` — 저장소 파일의 디코딩된 내용 조회, `pkg/gitlab/file.go`와 대칭(`FileContent{Path,Ref,Content}` 동일 구조). 파일 쓰기는 감싸지 않는다. go-github-cli의 `file get`(`mr diff`+`file get` 조합의 AI 코드리뷰 워크플로우)에 대응하기 위해 추가했다.
 - pr_comment.go: GitHub는 PR을 이슈로도 취급해 대화형 댓글이 Issues API를 공유한다 — `ListPullRequestComments`/`GetPullRequestComment`/`CreatePullRequestComment`/`UpdatePullRequestComment`는 issue_comment.go의 동명 함수를 그대로 위임 호출한다.
 - pr_review.go: `pkg/gitlab`의 discussion.go(diff 위치 기반 인라인 댓글)와 대응 — `ListReviewComments`, `CreateReview`(라인 지정 인라인 댓글 포함). discussion.go와 달리 커스텀 결과 타입을 만들지 않고 go-github의 `*github.PullRequestComment`/`*github.PullRequestReview`를 그대로 반환한다 — go-github의 타입이 이미 Path/Line/Body를 평평하게 노출해 discussion.go처럼 xanzy의 중첩 discussion 구조를 감쌀 필요가 없었다.
 - label.go (신규, 2026-07-12): 라벨 정의 자체(이름/색상/설명) 조회/생성/수정 — `ListLabels`/`GetLabel`/`CreateLabel`/`UpdateLabel`. go-github-cli의 라벨 커맨드 요구를 예상해 `pkg/gitlab/label.go`(같은 날 신설)와 짝을 맞춰 추가했다(사용자 확인). GitHub 라벨은 저장소 단위로만 존재해 `pkg/gitlab`의 그룹 라벨 개념이 없고, GitLab 라벨의 `priority`(이슈보드 정렬용) 필드에 대응하는 것도 없다 — 두 필드 모두 넣지 않았다. `UpdateLabelInput.NewName`으로 이름 변경까지 겸한다(GitHub `EditLabel`이 이름 변경도 같은 엔드포인트로 처리). `DeleteLabel`은 삭제 미제공 정책에 따라 제외.
