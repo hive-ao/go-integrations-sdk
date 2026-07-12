@@ -69,6 +69,22 @@ GitHub의 Issue Comments API는 시스템 이벤트(라벨 변경 등)를 별도
 
 Merge/Squash/Rebase 실행 API는 감싸지 않는다 — `pkg/gitlab`의 mr.go도 병합 API를 감싸지 않고 Close까지만 제공하므로 대칭을 유지한다.
 
+### PR 변경 파일 (pr_diff.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ListPullRequestFiles(ctx, client, in ListPullRequestFilesInput) ([]*github.CommitFile, *github.Response, error)` | PR이 변경한 파일 목록 조회 |
+
+`github.CommitFile`은 `Filename`/`Status`/`Additions`/`Deletions`/`Changes`뿐 아니라 `Patch`(파일별 unified diff)까지 포함한다 — `pkg/gitlab`의 discussion.go가 인라인 댓글을 달기 위해 `diff_refs`(base/head/start sha)를 별도로 조회해야 했던 것과 달리, `pkg/github`는 이 함수 하나로 diff 조회가 끝난다.
+
+### 파일 (file.go)
+
+| 함수 | 설명 |
+|---|---|
+| `GetFileContent(ctx, client, owner, repo, path, ref string) (*FileContent, error)` | 저장소 파일의 디코딩된 내용 조회. `ref`가 비어있으면 기본 브랜치를 사용한다 |
+
+경로가 파일이 아니라 디렉터리면 에러를 반환한다. 파일 쓰기(생성/수정)는 감싸지 않는다 — `pkg/gitlab/file.go`도 조회만 제공한다.
+
 ### PR 댓글 (pr_comment.go)
 
 | 함수 | 설명 |
