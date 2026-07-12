@@ -67,8 +67,11 @@ func ApplyWebhooks(ctx context.Context, client *github.Client, owner, repo strin
 // webhook request (X-Hub-Signature-256) against secret, then parses the
 // payload into its concrete event type (e.g. *github.IssuesEvent,
 // *github.PullRequestEvent) based on the X-GitHub-Event header. GitHub
-// webhooks always carry a signature, unlike GitLab's — this is why, unlike
-// pkg/gitlab, this package also wraps payload parsing.
+// webhooks always carry a cryptographic signature, unlike GitLab's plain
+// shared-secret token — that's why this function bundles verification with
+// parsing. pkg/gitlab.ParseHook wraps payload parsing too, but callers still
+// verify X-Gitlab-Token themselves, since there's no signature computation
+// worth centralizing there.
 func ValidateAndParseWebhook(r *http.Request, secret string) (any, error) {
 	payload, err := github.ValidatePayload(r, []byte(secret))
 	if err != nil {

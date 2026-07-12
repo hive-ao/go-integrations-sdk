@@ -82,3 +82,15 @@ func ApplyWebhooks(client *gitlab.Client, projectID int, hooks []WebhookInput) e
 	}
 	return nil
 }
+
+// ParseHook unmarshals payload into its concrete xanzy/go-gitlab event type
+// (e.g. *gitlab.PushEvent, *gitlab.MergeEvent) based on eventType — a thin
+// pass-through to xanzy/go-gitlab's own ParseHook. Unlike pkg/github's
+// ValidateAndParseWebhook, this does not also verify the request: GitLab's
+// X-Gitlab-Token is a plain shared-secret comparison (not a cryptographic
+// signature), so bundling verification here wouldn't add the same value it
+// does for GitHub's HMAC signature. Callers still verify X-Gitlab-Token
+// themselves (e.g. with crypto/subtle.ConstantTimeCompare) before calling this.
+func ParseHook(eventType gitlab.EventType, payload []byte) (any, error) {
+	return gitlab.ParseHook(eventType, payload)
+}
