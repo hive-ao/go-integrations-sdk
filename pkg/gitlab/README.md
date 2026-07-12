@@ -120,8 +120,9 @@ MR 삭제 엔드포인트는 감싸지 않는다 — 대부분 `CloseMergeReques
 | 함수 | 설명 |
 |---|---|
 | `ApplyWebhooks(client, projectID int, hooks []WebhookInput) error` | 프로젝트 웹훅을 선언적으로 적용. `WebhookEventsInput`으로 이벤트 종류(push/mr/issue 등) 지정 |
+| `ParseHook(eventType gitlab.EventType, payload []byte) (any, error)` | 웹훅 페이로드를 이벤트 타입에 맞는 구체 타입(`*gitlab.PushEvent`, `*gitlab.MergeEvent` 등)으로 파싱. xanzy/go-gitlab의 `gitlab.ParseHook`을 그대로 위임하는 얇은 pass-through |
 
-**웹훅 페이로드 파싱은 이 패키지가 담당하지 않는다** — xanzy/go-gitlab이 이미 제공하는 `gitlab.ParseWebhook`/`gitlab.PushEvent`/`gitlab.MergeEvent`/`gitlab.EventType` 등을 그대로 쓴다.
+**검증(토큰 비교)은 이 패키지가 담당하지 않는다** — `X-Gitlab-Token`은 단순 공유 비밀 문자열 비교라, 호출자가 `crypto/subtle.ConstantTimeCompare` 등으로 직접 검증한다. `pkg/github`의 `ValidateAndParseWebhook`과 달리 검증+파싱을 하나로 묶지 않는 이유이기도 하다 — GitHub의 HMAC 서명 검증과 달리 GitLab 쪽엔 묶어서 얻을 실질적 가치가 없다.
 
 ### 사용자 (user.go)
 
