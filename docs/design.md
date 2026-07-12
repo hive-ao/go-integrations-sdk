@@ -35,7 +35,7 @@ go-integrations-sdk/
 | 패키지 | 역할 | 상태 |
 |---|---|---|
 | pkg/dooray | Dooray 업무·메신저·멤버·조직·위키·어드민 API 클라이언트 + 프로젝트 웹훅(등록·수신 페이로드 파싱). 외부 의존성 없음(순수 표준 라이브러리) | 이관 완료 (`go build`/`go vet`/`go test` 통과) |
-| pkg/github | `google/go-github` 기반 GitHub API 헬퍼(저장소·이슈·PR·PR 변경 파일·PR 댓글·PR 리뷰·라벨·파일 조회·웹훅) | 신규 작성 완료 (`go build`/`go vet` 통과, 테스트 파일 없음). 소비자 후보: go-github-cli(설계 문서 작성, 코드는 아직 없음) |
+| pkg/github | `google/go-github` 기반 GitHub API 헬퍼(저장소·저장소 수정·브랜치 보호·이슈·PR·PR 변경 파일·PR 댓글·PR 리뷰·라벨·파일 조회·웹훅) | 신규 작성 완료 (`go build`/`go vet` 통과, 테스트 파일 없음). 소비자 후보: go-github-cli(설계 문서 작성, 구현 진행 중) |
 | pkg/gitlab | `xanzy/go-gitlab` 기반 GitLab API 헬퍼(프로젝트·그룹·MR·댓글·discussion·파일·브랜치 조회/보호·웹훅·사용자·이벤트) | 이관 완료 (`go build`/`go vet` 통과). 소비자 후보: go-gitlab-cli, go-dooray-hub(agent) |
 | pkg/grafana | Grafana Alerting 웹훅(컨택트 포인트) 수신 페이로드 파싱(`ParseWebhook`). 외부 의존성 없음(순수 표준 라이브러리) | 신규 작성 완료 (`go build`/`go vet`/`go test` 통과). 소비자 후보: go-dooray-hub(agent) |
 
@@ -108,7 +108,8 @@ go-dooray-agent가 지금 처리하는 웹훅은 GitLab → agent 방향뿐이�
 - pr_review.go: `pkg/gitlab`의 discussion.go(diff 위치 기반 인라인 댓글)와 대응 — `ListReviewComments`, `CreateReview`(라인 지정 인라인 댓글 포함). discussion.go와 달리 커스텀 결과 타입을 만들지 않고 go-github의 `*github.PullRequestComment`/`*github.PullRequestReview`를 그대로 반환한다 — go-github의 타입이 이미 Path/Line/Body를 평평하게 노출해 discussion.go처럼 xanzy의 중첩 discussion 구조를 감쌀 필요가 없었다.
 - label.go (신규, 2026-07-12): 라벨 정의 자체(이름/색상/설명) 조회/생성/수정 — `ListLabels`/`GetLabel`/`CreateLabel`/`UpdateLabel`. go-github-cli의 라벨 커맨드 요구를 예상해 `pkg/gitlab/label.go`(같은 날 신설)와 짝을 맞춰 추가했다(사용자 확인). GitHub 라벨은 저장소 단위로만 존재해 `pkg/gitlab`의 그룹 라벨 개념이 없고, GitLab 라벨의 `priority`(이슈보드 정렬용) 필드에 대응하는 것도 없다 — 두 필드 모두 넣지 않았다. `UpdateLabelInput.NewName`으로 이름 변경까지 겸한다(GitHub `EditLabel`이 이름 변경도 같은 엔드포인트로 처리). `DeleteLabel`은 삭제 미제공 정책에 따라 제외.
 - webhook.go: `ApplyWebhooks`(저장소 웹훅 선언적 등록, `pkg/gitlab`과 동일 패턴) + `ValidateAndParseWebhook(r *http.Request, secret string) (any, error)`. **`pkg/gitlab`의 "페이로드 파싱은 감싸지 않는다" 원칙과 다르게 이번엔 감싼다** — GitLab 웹훅은 서명 검증이 없어 `gitlab.ParseWebhook` 직접 호출로 충분했지만, GitHub 웹훅은 HMAC 서명 검증(`X-Hub-Signature-256`)이 필수라 `go-github`의 `ValidatePayload`+`ParseWebHook`을 한 번에 묶는 실질적인 조합 가치가 있다(사용자 확인, 2026-07-11).
-- 범위 밖: PR Merge/Squash/Rebase 실행, 브랜치 보호, GitHub Actions/워크플로우, Release, Organization/Team 관리, `Delete*`류 전부(삭제 미제공 정책). go-github-cli 요구사항이 구체화되면 별도 작업으로 추가한다.
+- protected_branch.go (신규, 2026-07-12): `ApplyProtectedBranches` — `pkg/gitlab/protected_branch.go`와 대응하지만 GitHub의 브랜치 보호 모델(`ProtectionRequest`)이 GitLab의 push/merge 접근 레벨과 구조가 달라 1:1로 이식하지 않았다. `ProtectedBranchInput`은 PR 필수 여부·필요 승인 수·관리자 강제 적용·강제 푸시/삭제 허용 중심으로 재설계했다. GitHub의 `UpdateBranchProtection`은 PUT로 전체 설정을 덮어써 GitLab처럼 해제 후 재설정할 필요가 없다. go-github-cli 설계 중 "브랜치 보호가 범위 밖인 이유가 API 부재인지 미구현인지" 사용자가 재확인을 요청해 `UpdateRepo`와 같은 패턴(API는 있는데 미구현)임이 드러나 추가했다(사용자 확인, 2026-07-12).
+- 범위 밖: PR Merge/Squash/Rebase **실행**(허용 방식 설정은 `UpdateRepo`가 담당), GitHub Actions/워크플로우, Release, Organization/Team 관리, `Delete*`류 전부(삭제 미제공 정책). go-github-cli 요구사항이 구체화되면 별도 작업으로 추가한다.
 
 ### pkg/grafana 신설
 
