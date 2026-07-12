@@ -32,6 +32,7 @@ issues, resp, err := sdkgithub.ListIssues(context.Background(), client, sdkgithu
 | `ListRepos(ctx, client, in ListReposInput) ([]*github.Repository, *github.Response, error)` | 저장소 목록 조회. `in.Org`/`in.User` 지정에 따라 조직/사용자/인증된 사용자 범위로 나뉜다 |
 | `GetRepo(ctx, client, owner, repo string) (*github.Repository, error)` | 저장소 조회 |
 | `CreateRepo(ctx, client, in CreateRepoInput) (*github.Repository, error)` | 저장소 생성. `in.Org`가 비어있으면 인증된 사용자 소유로 생성 |
+| `UpdateRepo(ctx, client, owner, repo string, in UpdateRepoInput) (*github.Repository, error)` | 이름/설명/visibility(`Private`)/기본 브랜치 수정. 지정한 필드만 변경 |
 
 ### 이슈 (issue.go)
 
