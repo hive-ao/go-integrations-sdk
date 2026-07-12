@@ -133,7 +133,7 @@ go-dooray-agent가 이미 `internal/grafana`에 Grafana Alerting 웹훅 처리�
 
 - `pkg/dooray`, `pkg/gitlab` 코드 이관과 `go build`/`go vet`/`go test` 검증까지 완료했다. 버전 태그는 아직 찍지 않았다.
 - `pkg/grafana`는 신규 작성 완료(`go build`/`go vet`/`go test` 통과), 버전 태그는 아직 찍지 않았다. go-dooray-agent가 이 패키지를 실제로 사용하도록 전환하는 작업은 아직 하지 않았다 — agent의 `internal/grafana/handler.go`는 여전히 자체 파싱 로직을 쓴다.
-- `pkg/github`는 신규 작성 완료(`go build`/`go vet` 통과, 테스트 파일 없음), 버전 태그는 아직 찍지 않았다. 소비 프로젝트(go-github-cli)가 아직 없어 실사용 검증이 되지 않은 상태다 — go-github-cli를 만들 때 API 형태가 바뀔 수 있다.
+- `pkg/github`는 신규 작성 완료(`go build`/`go vet` 통과, 테스트 파일 없음), `pkg/github/v0.1.0` 태그 발행 완료(2026-07-12). 소비 프로젝트 go-github-cli가 설계 문서(`go-github-cli/docs/design.md`) 단계에서 구현으로 넘어가는 중이라 실사용 검증은 아직 진행 중이다 — 구현 과정에서 API 형태가 바뀔 수 있다.
 - 소비 프로젝트(go-dooray-cli, go-dooray-hub, go-gitlab-cli) 쪽 go.mod 전환·기존 코드(`internal/dooray`, `internal/gitlabapi`, `internal/gitlab`, `internal/adminapi`, go-gitlab-cli의 `internal/api`) 제거는 아직 하지 않았다 — 각 프로젝트에서 별도로 진행한다.
 - 그 전환 작업 때 반영해야 할 것:
   - go-dooray-agent: 폐기된 Dooray 메서드(`FetchProject`→`GetProject`, `FetchProjectTags`→`FetchAllProjectTags`, `CreateTask`→`CreatePost`, `PostComment`→`CreatePostComment`, `FetchChannels`→`ListMessengerChannels`, `SendDM`/구`SendChannelMessage`→`SendDirectMessage`/신`SendChannelMessage`)를 새 이름으로 변경. GitLab 쪽도 손수-구현 타입(`internal/gitlabapi.User` 등)을 xanzy 타입으로 교체하고, 웹훅 핸들러(`internal/webhook`)를 xanzy의 `ParseWebhook`/`PushEvent` 등으로 교체. Grafana 쪽은 `internal/grafana/webhook.go`(타입)를 제거하고 `handler.go`가 `pkg/grafana.ParseWebhook`을 호출하도록 변경.
