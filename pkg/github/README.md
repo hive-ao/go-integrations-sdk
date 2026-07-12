@@ -34,6 +34,14 @@ issues, resp, err := sdkgithub.ListIssues(context.Background(), client, sdkgithu
 | `CreateRepo(ctx, client, in CreateRepoInput) (*github.Repository, error)` | 저장소 생성. `in.Org`가 비어있으면 인증된 사용자 소유로 생성 |
 | `UpdateRepo(ctx, client, owner, repo string, in UpdateRepoInput) (*github.Repository, error)` | 이름/설명/visibility(`Private`)/기본 브랜치 수정. 지정한 필드만 변경 |
 
+### 브랜치 보호 (protected_branch.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ApplyProtectedBranches(ctx, client, owner, repo string, branches []ProtectedBranchInput) error` | 브랜치 보호 규칙을 선언적으로 적용. 기존 설정과 다를 때만 `UpdateBranchProtection` 재호출(idempotent) |
+
+`pkg/gitlab/protected_branch.go`와 대응하지만 GitHub의 브랜치 보호 모델은 GitLab의 push/merge 접근 레벨과 1:1로 대응하지 않는다 — `ProtectedBranchInput`은 PR 필수 여부(`RequirePullRequest`)/필요 승인 수(`RequiredApprovingCount`)/관리자 강제 적용(`EnforceAdmins`)/강제 푸시·삭제 허용(`AllowForcePushes`/`AllowDeletions`) 중심으로 구성했다. GitLab은 변경 시 해제 후 재설정이 필요하지만, GitHub의 `UpdateBranchProtection`은 PUT로 전체 설정을 그대로 덮어써 별도 해제 단계가 없다.
+
 ### 이슈 (issue.go)
 
 | 함수 | 설명 |
@@ -130,4 +138,4 @@ GitHub 라벨은 저장소 단위로만 존재한다 — `pkg/gitlab`의 그룹 
 
 ## 범위 밖
 
-- PR Merge/Squash/Rebase 실행, 브랜치 보호, GitHub Actions/워크플로우, Release, Organization/Team 관리 — go-github-cli 요구사항이 구체화되면 별도 작업으로 추가한다.
+- PR Merge/Squash/Rebase **실행**(병합 방식을 어느 걸 허용할지 설정은 `UpdateRepo`가 담당, 실행 자체만 제외 — `pkg/gitlab`의 mr.go와 동일한 대칭), GitHub Actions/워크플로우, Release, Organization/Team 관리 — go-github-cli 요구사항이 구체화되면 별도 작업으로 추가한다.
