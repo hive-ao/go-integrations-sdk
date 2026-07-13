@@ -115,6 +115,17 @@ MR 삭제 엔드포인트는 감싸지 않는다 — 대부분 `CloseMergeReques
 |---|---|
 | `ApplyProtectedBranches(client, projectID int, branches []ProtectedBranchInput) error` | 브랜치 보호 규칙을 선언적으로 적용(기존 규칙과 비교해 필요한 것만 생성/변경) |
 
+### 파이프라인 (pipeline.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ListProjectPipelines(client, in ListProjectPipelinesInput) ([]*gitlab.PipelineInfo, *gitlab.Response, error)` | 프로젝트 파이프라인 목록 조회(상태/브랜치/커밋/트리거 소스 필터) |
+| `GetPipeline(client, projectPath string, pipelineID int) (*gitlab.Pipeline, error)` | 파이프라인 단건 상세 조회(duration/web_url/detailed_status 포함) |
+| `ListPipelineJobs(client, projectPath string, pipelineID int, page, perPage int) ([]*gitlab.Job, *gitlab.Response, error)` | 파이프라인 내 스테이지별 job 목록 조회 |
+| `GetJob(client, projectPath string, jobID int) (*gitlab.Job, error)` | job 단건 상세 조회(로그 URL 등) |
+
+파이프라인/job 트리거·재시도·취소(`CreatePipeline`/`RetryPipelineBuild`/`CancelPipelineBuild`/`RetryJob`/`CancelJob` 등)는 감싸지 않는다 — mr.go가 MR 병합 실행을 감싸지 않는 것과 같은 원칙(조회·상태 확인까지만 지원).
+
 ### 웹훅 (webhook.go)
 
 | 함수 | 설명 |
