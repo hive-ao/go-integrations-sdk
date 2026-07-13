@@ -123,6 +123,18 @@ GitHub는 PR을 이슈로도 취급해 대화형 댓글이 Issues API를 공유�
 
 GitHub 라벨은 저장소 단위로만 존재한다 — `pkg/gitlab`의 그룹 라벨 같은 공유 개념이 없다. `priority`(GitLab 라벨의 이슈보드 정렬용 필드)에 대응하는 개념도 없다. 라벨 삭제 엔드포인트는 감싸지 않는다 — 삭제 미제공 정책(아래 참고) 때문이다.
 
+### 워크플로우 (workflow.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ListWorkflows(ctx, client, owner, repo string, page, perPage int) (*github.Workflows, *github.Response, error)` | 레포의 워크플로우 정의(`.github/workflows/*.yml`) 목록 조회 |
+| `ListWorkflowRuns(ctx, client, in ListWorkflowRunsInput) (*github.WorkflowRuns, *github.Response, error)` | 레포 전체 워크플로우 실행 이력 조회(상태/브랜치/이벤트/actor 필터, 워크플로우 무관) |
+| `GetWorkflowRun(ctx, client, owner, repo string, runID int64) (*github.WorkflowRun, error)` | 워크플로우 실행(run) 단건 상세 조회 |
+| `ListWorkflowJobs(ctx, client, in ListWorkflowJobsInput) (*github.Jobs, *github.Response, error)` | 특정 run 내 job 목록 조회 |
+| `GetWorkflowJob(ctx, client, owner, repo string, jobID int64) (*github.WorkflowJob, error)` | job 단건 상세 조회(어느 step에서 실패했는지) |
+
+특정 워크플로우 파일 기준으로 실행 이력을 좁히는 조회(`ListWorkflowRunsByID`/`ListWorkflowRunsByFileName`), 트리거(`CreateWorkflowDispatchEvent*`), 재시도·취소(`RerunWorkflowByID`/`CancelWorkflowRunByID` 등), 아티팩트·로그 다운로드는 감싸지 않는다 — `pkg/gitlab`의 pipeline.go와 동일하게 조회까지만 지원한다.
+
 ### 웹훅 (webhook.go)
 
 | 함수 | 설명 |
@@ -138,4 +150,4 @@ GitHub 라벨은 저장소 단위로만 존재한다 — `pkg/gitlab`의 그룹 
 
 ## 범위 밖
 
-- PR Merge/Squash/Rebase **실행**(병합 방식을 어느 걸 허용할지 설정은 `UpdateRepo`가 담당, 실행 자체만 제외 — `pkg/gitlab`의 mr.go와 동일한 대칭), GitHub Actions/워크플로우, Release, Organization/Team 관리 — go-github-cli 요구사항이 구체화되면 별도 작업으로 추가한다.
+- PR Merge/Squash/Rebase **실행**(병합 방식을 어느 걸 허용할지 설정은 `UpdateRepo`가 담당, 실행 자체만 제외 — `pkg/gitlab`의 mr.go와 동일한 대칭), GitHub Actions 워크플로우 **트리거/재시도/취소**(조회는 workflow.go가 지원, 위 참고), Release, Organization/Team 관리 — go-github-cli 요구사항이 구체화되면 별도 작업으로 추가한다.
