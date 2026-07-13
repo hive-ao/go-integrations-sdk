@@ -51,6 +51,9 @@ mrs, resp, err := sdkgitlab.ListMergeRequests(client, sdkgitlab.ListMergeRequest
 | `CreateMergeRequest(client, in CreateMergeRequestInput) (*gitlab.MergeRequest, error)` | MR 생성 |
 | `UpdateMergeRequest(client, projectPath string, iid int, in UpdateMergeRequestInput) (*gitlab.MergeRequest, error)` | 제목/설명/대상 브랜치/담당자/라벨 등 수정 |
 | `CloseMergeRequest(client, projectPath string, iid int) (*gitlab.MergeRequest, error)` | MR 닫기(삭제 아님) |
+| `ReopenMergeRequest(client, projectPath string, iid int) (*gitlab.MergeRequest, error)` | 닫힌 MR을 다시 열기 |
+| `ApproveMergeRequest(client, projectPath string, iid int, sha string) (*gitlab.MergeRequestApprovals, error)` | MR 승인. `sha`는 승인 대상 커밋 고정용(선택, 빈 문자열이면 생략) |
+| `MergeMergeRequest(client, projectPath string, iid int, in MergeMergeRequestInput) (*gitlab.MergeRequest, error)` | MR 병합 실행. `Squash`/`RemoveSourceBranch`/`MergeCommitMessage`/`SquashCommitMessage`/`SHA`/`MergeWhenPipelineSucceeds` 지정 가능 |
 | `GetMergeRequestDiffs(client, projectPath string, iid int) (*MRDiff, error)` | 변경 코드(diff) 조회 — `diff_refs` 포함, AI 코드리뷰용 |
 
 MR 삭제 엔드포인트는 감싸지 않는다 — 대부분 `CloseMergeRequest`(닫기, 다시 열 수 있음)로 충분하고, 정말 삭제가 필요하면 GitLab 웹 UI를 쓴다.

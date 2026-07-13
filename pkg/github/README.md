@@ -75,8 +75,10 @@ GitHub의 Issue Comments API는 시스템 이벤트(라벨 변경 등)를 별도
 | `CreatePullRequest(ctx, client, in CreatePullRequestInput) (*github.PullRequest, error)` | PR 생성 |
 | `UpdatePullRequest(ctx, client, owner, repo string, number int, in UpdatePullRequestInput) (*github.PullRequest, error)` | 제목/본문/베이스 브랜치 수정 |
 | `ClosePullRequest(ctx, client, owner, repo string, number int) (*github.PullRequest, error)` | PR 닫기(병합 아님) |
+| `ReopenPullRequest(ctx, client, owner, repo string, number int) (*github.PullRequest, error)` | 닫힌 PR을 다시 열기 |
+| `MergePullRequest(ctx, client, owner, repo string, number int, in MergePullRequestInput) (*github.PullRequestMergeResult, error)` | PR 병합 실행. `in.MergeMethod`로 merge/squash/rebase 지정(기본 merge) |
 
-Merge/Squash/Rebase 실행 API는 감싸지 않는다 — `pkg/gitlab`의 mr.go도 병합 API를 감싸지 않고 Close까지만 제공하므로 대칭을 유지한다.
+PR 승인은 별도 함수를 두지 않는다 — GitHub REST API 자체가 승인을 "APPROVE 이벤트로 리뷰 제출"로 표현하므로, pr_review.go의 `CreateReview(..., Event: "APPROVE")`가 이미 담당한다.
 
 ### PR 변경 파일 (pr_diff.go)
 
@@ -150,4 +152,4 @@ GitHub 라벨은 저장소 단위로만 존재한다 — `pkg/gitlab`의 그룹 
 
 ## 범위 밖
 
-- PR Merge/Squash/Rebase **실행**(병합 방식을 어느 걸 허용할지 설정은 `UpdateRepo`가 담당, 실행 자체만 제외 — `pkg/gitlab`의 mr.go와 동일한 대칭), GitHub Actions 워크플로우 **트리거/재시도/취소**(조회는 workflow.go가 지원, 위 참고), Release, Organization/Team 관리 — go-github-cli 요구사항이 구체화되면 별도 작업으로 추가한다.
+- GitHub Actions 워크플로우 **트리거/재시도/취소**(조회는 workflow.go가 지원, 위 참고), Release, Organization/Team 관리 — go-github-cli 요구사항이 구체화되면 별도 작업으로 추가한다.

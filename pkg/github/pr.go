@@ -116,3 +116,38 @@ func ClosePullRequest(ctx context.Context, client *github.Client, owner, repo st
 	}
 	return pr, nil
 }
+
+// ReopenPullRequest transitions a closed pull request back to the open
+// state.
+func ReopenPullRequest(ctx context.Context, client *github.Client, owner, repo string, number int) (*github.PullRequest, error) {
+	req := &github.PullRequest{State: github.Ptr("open")}
+
+	pr, _, err := client.PullRequests.Edit(ctx, owner, repo, number, req)
+	if err != nil {
+		return nil, fmt.Errorf("PR을 재오픈할 수 없습니다 (%s/%s !%d): %w", owner, repo, number, err)
+	}
+	return pr, nil
+}
+
+// MergePullRequestInput describes how to merge a pull request.
+type MergePullRequestInput struct {
+	CommitMessage string
+	CommitTitle   string
+	MergeMethod   string // "merge", "squash", or "rebase" (default: "merge")
+	SHA           string
+}
+
+// MergePullRequest merges the pull request identified by number.
+func MergePullRequest(ctx context.Context, client *github.Client, owner, repo string, number int, in MergePullRequestInput) (*github.PullRequestMergeResult, error) {
+	opt := &github.PullRequestOptions{
+		CommitTitle: in.CommitTitle,
+		SHA:         in.SHA,
+		MergeMethod: in.MergeMethod,
+	}
+
+	result, _, err := client.PullRequests.Merge(ctx, owner, repo, number, in.CommitMessage, opt)
+	if err != nil {
+		return nil, fmt.Errorf("PR을 병합할 수 없습니다 (%s/%s !%d): %w", owner, repo, number, err)
+	}
+	return result, nil
+}
