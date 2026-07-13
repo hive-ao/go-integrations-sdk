@@ -2,7 +2,7 @@
 
 ## 2026-07-13
 
-`pkg/gitlab`에 파이프라인/job 조회 추가(`pipeline.go`) — `ListProjectPipelines`/`GetPipeline`/`ListPipelineJobs`/`GetJob`을 xanzy `PipelinesService`/`JobsService` 위에 구현. `pkg/github`에 GitHub Actions 워크플로우 조회 추가(`workflow.go`) — `ListWorkflows`/`ListWorkflowRuns`/`GetWorkflowRun`/`ListWorkflowJobs`/`GetWorkflowJob`을 go-github `ActionsService` 위에 구현. 둘 다 조회 전용이며 트리거·재시도·취소는 제외했다. 사용자 확인 요청("파이프라인/액션 조회 기능이 있나?")으로 신설. 상세 내용은 `changelog/20260713.md` 참고.
+`pkg/gitlab`에 파이프라인/job 조회 추가(`pipeline.go`) — `ListProjectPipelines`/`GetPipeline`/`ListPipelineJobs`/`GetJob`을 xanzy `PipelinesService`/`JobsService` 위에 구현. `pkg/github`에 GitHub Actions 워크플로우 조회 추가(`workflow.go`) — `ListWorkflows`/`ListWorkflowRuns`/`GetWorkflowRun`/`ListWorkflowJobs`/`GetWorkflowJob`을 go-github `ActionsService` 위에 구현. 둘 다 조회 전용이며 트리거·재시도·취소는 제외했다. 사용자 확인 요청("파이프라인/액션 조회 기능이 있나?")으로 신설. `pkg/gitlab/mr.go`에 `ReopenMergeRequest`/`ApproveMergeRequest`/`MergeMergeRequest`, `pkg/github/pr.go`에 `ReopenPullRequest`/`MergePullRequest` 추가 — Merge 실행 제외가 삭제 정책과 무관하게 근거 없이 답습된 공백이었음을 확인하고 채웠다. 상세 내용은 `changelog/20260713.md` 참고.
 
 ## 2026-07-12
 
