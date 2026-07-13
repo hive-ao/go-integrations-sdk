@@ -146,6 +146,14 @@ GitHub 라벨은 저장소 단위로만 존재한다 — `pkg/gitlab`의 그룹 
 
 **`pkg/gitlab`과 다르게 이 패키지는 웹훅 페이로드 파싱도 감싼다.** GitLab 웹훅은 서명 검증이 없어 `gitlab.ParseWebhook` 직접 호출로 충분했지만, GitHub 웹훅은 시크릿 기반 HMAC 서명 검증이 필수이기 때문에 검증+파싱을 하나로 묶는 실질적인 조합 가치가 있다.
 
+### Secrets (secret.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ApplySecrets(ctx, client, owner, repo string, secrets []SecretInput) error` | 저장소 Actions Secret을 선언적으로 적용. `GetRepoPublicKey`로 받은 공개키로 각 값을 `golang.org/x/crypto/nacl/box.SealAnonymous` 암호화해 `CreateOrUpdateRepoSecret`(upsert)로 등록 |
+
+**`pkg/gitlab`의 `ApplyVariables`와 달리 항상 덮어쓴다.** GitHub Secrets API는 값을 절대 평문으로 돌려주지 않아 기존 값과 비교할 방법이 없다 — webhook/variable처럼 변경분만 골라 갱신하지 못하고 매번 재암호화해 upsert한다. 결과 상태는 여전히 idempotent(같은 입력이면 같은 최종 상태)다.
+
 ## 삭제(Delete) 기능은 제공하지 않는다
 
 이 SDK 고유 정책이다 (`../../CLAUDE.md` 참고). `DeleteIssue`/`DeleteComment`/`DeleteRepo`/`DeleteHook` 등은 감싸지 않는다 — 필요한 소비 프로젝트는 go-github를 직접 호출해 자체 구현한다.
