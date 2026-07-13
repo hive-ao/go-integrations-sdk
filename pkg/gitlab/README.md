@@ -153,6 +153,12 @@ MR 삭제 엔드포인트는 감싸지 않는다 — 대부분 `CloseMergeReques
 |---|---|
 | `FetchUserEvents(client, userID int64, after, before string, page, perPage int) ([]*gitlab.ContributionEvent, error)` | 사용자 활동 이벤트 조회 (`GET /users/:id/events`) |
 
+### CI/CD 변수 (variable.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ApplyVariables(client, projectID int, vars []VariableInput) error` | 프로젝트 CI/CD 변수를 선언적으로 적용. 기존 값과 `Value`/`Protected`/`Masked`/`VariableType`이 모두 같으면 건너뛰고, 다르면 갱신, 없으면 생성(webhook/protected_branch와 동일한 idempotent 패턴) |
+
 ## 삭제(Delete) 기능은 제공하지 않는다
 
 이 SDK 고유 정책이다 (`../../CLAUDE.md` 참고). `DeleteComment`/`DeleteDiscussion`/`DeleteProject`/`DeleteGroup`/`DeleteIssue` 등은 감싸지 않는다 — 필요한 소비 프로젝트는 xanzy/go-gitlab을 직접 호출해 자체 구현한다.
