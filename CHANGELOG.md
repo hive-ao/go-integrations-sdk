@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-07-19
+
+`pkg/grafana`에 조회 전용 API 클라이언트 신규 추가(`client.go`/`error.go`/`dashboard.go`/`folder.go`/`datasource.go`/`query.go`) — Grafana CLI/MCP를 그대로 쓸 때의 쓰기·삭제·alerting 관리·범용 API 패스스루 위험을 피하기 위해, 호출 가능한 범위를 대시보드/폴더/데이터소스 조회와 Loki 로그 조회로만 좁혔다. Loki 쿼리는 범용 `/api/ds/query` 대신 Loki 전용 프록시 경로만 호출해 쓰기 엔드포인트에 닿을 방법 자체를 없앴다. 외부 의존성 없이 `pkg/dooray`의 `doHTTP`/`APIError` 패턴을 재사용했다. 상세 내용은 `changelog/20260719.md` 참고.
+
 ## 2026-07-16
 
 `pkg/dooray`에 워크플로 목록 조회 기능 추가(`workflow.go`, `ListWorkflows`) — `dooray-mcp`의 `post_workflow` 툴이 필요로 하는 `workflow_id`를 조회할 방법이 SDK에 없었던 공백을 메웠다. `tag.go`의 `ListTags` 패턴을 그대로 미러링했다. `pkg/dooray/v0.3.0` 태그 발행.
