@@ -37,7 +37,7 @@ go-integrations-sdk/
 | pkg/dooray | Dooray 업무·메신저·멤버·조직·위키·어드민 API 클라이언트 + 프로젝트 웹훅(등록·수신 페이로드 파싱). 외부 의존성 없음(순수 표준 라이브러리) | 이관 완료 (`go build`/`go vet`/`go test` 통과) |
 | pkg/github | `google/go-github` 기반 GitHub API 헬퍼(저장소·저장소 수정·브랜치 보호·이슈·PR·PR 변경 파일·PR 댓글·PR 리뷰·라벨·파일 조회·웹훅·워크플로우/액션 조회) | 신규 작성 완료 (`go build`/`go vet` 통과, 테스트 파일 없음). 소비자 후보: go-github-cli(설계 문서 작성, 구현 진행 중) |
 | pkg/gitlab | `xanzy/go-gitlab` 기반 GitLab API 헬퍼(프로젝트·그룹·MR·댓글·discussion·파일·브랜치 조회/보호·웹훅 등록·웹훅 파싱·사용자·이벤트·파이프라인/job 조회) | 이관 완료 (`go build`/`go vet` 통과). 소비자 후보: go-gitlab-cli, go-dooray-hub(agent), go-mcp-server(gitlab-webhook-mcp) |
-| pkg/grafana | Grafana Alerting 웹훅(컨택트 포인트) 수신 페이로드 파싱(`ParseWebhook`). 외부 의존성 없음(순수 표준 라이브러리) | 신규 작성 완료 (`go build`/`go vet`/`go test` 통과). 소비자 후보: go-dooray-hub(agent) |
+| pkg/grafana | Grafana Alerting 웹훅(컨택트 포인트) 수신 페이로드 파싱(`ParseWebhook`) + 조회 전용 API 클라이언트(대시보드·폴더·데이터소스·Loki 로그). 외부 의존성 없음(순수 표준 라이브러리) | 이관·신규 작성 완료 (`go build`/`go vet`/`go test` 통과). 소비자 후보: go-dooray-hub(agent), go-mcp-server(신규 grafana MCP) |
 
 cli/agent 쪽 go.mod 전환(이 SDK를 실제로 import하도록 바꾸는 작업)은 아직 하지 않았다 — 이 저장소 안의 코드만 완성된 상태다.
 
@@ -126,6 +126,17 @@ go-dooray-agent가 이미 `internal/grafana`에 Grafana Alerting 웹훅 처리�
 - Grafana 쪽에 컨택트 포인트(웹훅 URL)를 등록하는 API 호출은 이 SDK에 없다 — go-dooray-agent도 이를 API로 등록하지 않고 Grafana UI/provisioning으로 수동 설정하는 방식이라, `pkg/dooray/hook.go`의 `CreateProjectHook` 같은 등록 함수를 대응시킬 근거가 없었다.
 - go-dooray-agent가 실제로 이 SDK의 `pkg/grafana`를 쓰도록 전환하는 작업(handler.go가 자체 파싱 대신 `grafana.ParseWebhook`을 호출하도록 변경)은 이번 범위에 포함하지 않았다(사용자 확인, 2026-07-10) — 이 저장소 안의 코드만 완성된 상태다.
 
+### pkg/grafana 조회 전용 API 클라이언트 추가 (2026-07-19)
+
+Grafana CLI/MCP를 그대로 붙여 쓸 때의 위험성(쓰기·삭제·alerting 관리·incident 생성 도구가 조회 도구와 한 서버에 묶여 있고, 범용 API 패스스루까지 있어 소비 서비스가 원하지 않아도 넓은 권한을 갖게 되는 문제)을 사용자와 논의한 결과, 호출 가능한 범위 자체를 좁힌 SDK 래퍼로 대응하기로 했다(사용자 확인, 2026-07-19). 상세 논의·결정 과정은 `docs/work-grafana-readonly-client-20260719.md` 참고.
+
+- `client.go`/`error.go`: `NewClient(host, token string, timeoutSeconds int) *Client` (서비스 계정 토큰 Bearer 인증), `pkg/dooray/client.go`의 `doHTTP`/`APIError` 패턴을 그대로 재사용.
+- `dashboard.go`: `ListDashboards(query string)`(`GET /api/search`), `GetDashboard(uid string)`(`GET /api/dashboards/uid/:uid`).
+- `folder.go`: `ListFolders()`, `GetFolder(uid string)`.
+- `datasource.go`: `ListDatasources()`, `GetDatasource(uid string)` — Grafana API가 `secureJsonData`를 응답에서 이미 제외하므로 시크릿 노출 위험이 없다.
+- `query.go`: `QueryLokiRange`/`QueryLoki`/`ListLokiLabels`/`ListLokiLabelValues` — Grafana의 범용 쿼리 실행기(`/api/ds/query`, datasource UID + 임의 쿼리 바디를 받아 어떤 타입의 datasource든 실행 가능)가 아니라 **Loki 전용 프록시 경로**(`/api/datasources/proxy/uid/:uid/loki/api/v1/...`)만 호출한다. Loki 자체 HTTP API의 조회 엔드포인트 그대로이며, Loki의 쓰기 엔드포인트(`/loki/api/v1/push`)는 함수로 만들지 않아 로그를 쓰거나 지우는 경로 자체가 SDK 안에 없다. Prometheus는 이번 범위에서 제외 — 사용자가 "로키(로그)가 빠지면 안 된다"고 명시해 Loki만 우선 포함했다.
+- alerting 규칙/라우팅, incident, annotation, datasource/dashboard 쓰기는 전부 제외했다 — 실제 온콜에 영향을 주거나 상태를 변경하는 도구는 이 SDK가 다루지 않는다는 원칙을 조회 전용 클라이언트에도 그대로 적용했다.
+
 ## 설치·버전 전략
 
 - `pkg/dooray`, `pkg/github`, `pkg/gitlab`, `pkg/grafana`는 각각 독립 go.mod → 독립 버전 태그(`pkg/dooray/vX.Y.Z`, `pkg/github/vX.Y.Z`, `pkg/gitlab/vX.Y.Z`, `pkg/grafana/vX.Y.Z`)로 관리한다. 소비 프로젝트는 필요한 서브모듈만 받는다 (go-dooray-cli는 `pkg/dooray`만, go-dooray-hub(agent)는 dooray/gitlab/grafana 후보, go-gitlab-cli는 `pkg/gitlab`만, go-github-cli(아직 미생성)는 `pkg/github`만).
@@ -137,7 +148,7 @@ go-dooray-agent가 이미 `internal/grafana`에 Grafana Alerting 웹훅 처리�
 ## 현재 구현 한계
 
 - `pkg/dooray`, `pkg/gitlab` 코드 이관과 `go build`/`go vet`/`go test` 검증까지 완료했다. 버전 태그는 아직 찍지 않았다.
-- `pkg/grafana`는 신규 작성 완료(`go build`/`go vet`/`go test` 통과), 버전 태그는 아직 찍지 않았다. go-dooray-agent가 이 패키지를 실제로 사용하도록 전환하는 작업은 아직 하지 않았다 — agent의 `internal/grafana/handler.go`는 여전히 자체 파싱 로직을 쓴다.
+- `pkg/grafana`는 웹훅 파싱 + 조회 전용 API 클라이언트(대시보드/폴더/데이터소스/Loki) 작성 완료(`go build`/`go vet`/`go test` 통과), 버전 태그는 아직 찍지 않았다. go-dooray-agent가 웹훅 파싱 부분을 실제로 사용하도록 전환하는 작업은 아직 하지 않았다 — agent의 `internal/grafana/handler.go`는 여전히 자체 파싱 로직을 쓴다. 조회 전용 클라이언트는 아직 실사용 소비 프로젝트가 없다(go-mcp-server의 신규 grafana MCP가 후보).
 - `pkg/github`는 신규 작성 완료(`go build`/`go vet` 통과, 테스트 파일 없음), `pkg/github/v0.1.0` 태그 발행 완료(2026-07-12). 소비 프로젝트 go-github-cli가 설계 문서(`go-github-cli/docs/design.md`) 단계에서 구현으로 넘어가는 중이라 실사용 검증은 아직 진행 중이다 — 구현 과정에서 API 형태가 바뀔 수 있다.
 - 소비 프로젝트(go-dooray-cli, go-dooray-hub, go-gitlab-cli) 쪽 go.mod 전환·기존 코드(`internal/dooray`, `internal/gitlabapi`, `internal/gitlab`, `internal/adminapi`, go-gitlab-cli의 `internal/api`) 제거는 아직 하지 않았다 — 각 프로젝트에서 별도로 진행한다.
 - 그 전환 작업 때 반영해야 할 것:
@@ -157,6 +168,7 @@ go-dooray-agent가 이미 `internal/grafana`에 Grafana Alerting 웹훅 처리�
 - **`pkg/dooray`에 `workflow.go`(`ListWorkflows`)를 뒤늦게 추가한 이유**(2026-07-16): `dooray-mcp`의 `post_workflow` 툴이 필요로 하는 `workflow_id`를 조회할 방법이 SDK 어디에도 없다는 게 드러났다 — `task.go`는 업무 하나의 현재 워크플로 이름만 반환하고, 프로젝트에 정의된 워크플로 전체 목록(ID 포함)을 조회하는 함수는 애초에 만든 적이 없었다. `tag.go`의 `ListTags` 패턴(`c.projectBase(projectID)` + `c.get()`)을 그대로 미러링했다 — 다만 워크플로는 프로젝트당 개수가 적어(보통 10개 미만) Dooray API 자체가 페이지네이션을 지원하지 않아 `page`/`size` 파라미터가 없다. 응답 파싱은 `result` 필드만 선언하고 나머지(예: `header`)는 무시한다 — `ListTags`도 같은 방식으로 실 API에 대해 이미 검증되어 있다.
 
 - **`pkg/gitlab`/`pkg/github`의 이슈·MR·워크플로우 목록 조회에 시간 필터를 뒤늦게 추가한 이유**(2026-07-19): `go-mcp-server`가 GitLab/GitHub를 웹훅 없이 폴링으로 감시하는 서비스(`gitlab-poll-mcp`/`github-poll-mcp`)를 계획하면서, 매 폴링마다 "커서 이후 항목만" 가져오려 했으나 `ListIssuesInput`/`ListMergeRequestsInput`/`ListWorkflowRunsInput`이 정렬(`Sort`/`OrderBy`)만 노출하고 시간 필터를 노출하지 않는다는 게 드러났다. 확인해보니 기반 라이브러리(`xanzy/go-gitlab`, `google/go-github`)는 이미 `updated_after`/`since`/`created`(qualifier 문법) 쿼리를 지원하고 있어 SDK 래퍼만 못 채운 상태였다 — 사용자가 "폴링처럼 SDK를 쓰는 소비 프로젝트가 매번 클라이언트 사이드로 전체 스캔하게 두지 말고 SDK부터 채우라"고 확인해(2026-07-19, `go-mcp-server` 세션) `pkg/gitlab`에 `UpdatedAfter`, `pkg/github`에 `Since`(이슈)/`Created`(워크플로우 실행)를 추가했다. GitHub PR 목록만 예외로 남았다 — REST API 자체에 시간 필터가 없어 SDK로도 채울 수 없기 때문에, 그 소비 쪽은 여전히 정렬+클라이언트 사이드 스캔을 써야 한다(`pkg/github/README.md`의 PR 절 참고). 상세 결정 과정은 `docs/work-poll-since-filters-20260719.md` 참고.
+- **`pkg/grafana` 조회 전용 클라이언트를 `grafana-openapi-client-go`(Grafana 공식 OpenAPI 생성 클라이언트) 대신 표준 라이브러리로 직접 구현한 이유**(2026-07-19): 처음엔 "외부 라이브러리를 그대로 래핑하면 위험하다"고 설명했으나 부정확했다. `pkg/gitlab/client.go`의 `NewClient`가 xanzy 원본 `*gitlab.Client`를 그대로 반환하고 있어, 이 저장소의 "삭제 미제공" 정책은 이미 편의 함수를 안 만드는 것뿐이지 구조적 차단이 아님을 확인했다(소비자가 원본 클라이언트를 쥐고 있으면 xanzy의 삭제 메서드를 직접 호출할 수 있다). Go의 실제 보안 경계는 "우리 패키지가 export하는 것"이므로, 원본 클라이언트를 비공개 필드로 감추고 접근자를 두지 않으면 큰 생성 클라이언트를 써도 안전할 수 있다 — 사용자에게 이 오류를 정정한 뒤에도 stdlib을 최종 선택했다. 이유: (1) exported 여부와 무관하게 의존성 코드 자체가 매 호출마다 실행되는 공급망 위험은 여전히 남고, (2) 필요한 엔드포인트가 6~7개 GET뿐이라 encapsulation을 새로 설계하는 비용이 `pkg/dooray`의 기존 `doHTTP`/`APIError` 패턴을 재사용하는 것보다 크다(사용자 확인, 2026-07-19).
 
 ## 공유 표준
 
