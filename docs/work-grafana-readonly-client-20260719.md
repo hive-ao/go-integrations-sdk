@@ -46,4 +46,4 @@ Grafana CLI/MCP를 그대로 붙여 쓸 경우의 위험성(대시보드/알림/
 - [x] `go build`/`go vet`/`go test` 통과
 - [x] `pkg/grafana/README.md` 갱신
 - [x] `docs/design.md` 갱신
-- [ ] 버전 태그 — 사용자 확인 후 진행
+- [x] 버전 태그 — `pkg/grafana/v0.2.0` 발행 및 push 완료
