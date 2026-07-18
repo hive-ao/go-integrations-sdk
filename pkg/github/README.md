@@ -46,7 +46,7 @@ issues, resp, err := sdkgithub.ListIssues(context.Background(), client, sdkgithu
 
 | 함수 | 설명 |
 |---|---|
-| `ListIssues(ctx, client, in ListIssuesInput) ([]*github.Issue, *github.Response, error)` | 이슈 목록 조회. GitHub API 특성상 PR도 함께 반환되므로 필요시 `IsPullRequest()`로 걸러야 한다 |
+| `ListIssues(ctx, client, in ListIssuesInput) ([]*github.Issue, *github.Response, error)` | 이슈 목록 조회. GitHub API 특성상 PR도 함께 반환되므로 필요시 `IsPullRequest()`로 걸러야 한다. `in.Since`로 특정 시각 이후 갱신된 이슈만 좁혀 조회 가능(폴링용) |
 | `GetIssue(ctx, client, owner, repo string, number int) (*github.Issue, error)` | 이슈 상세 조회 |
 | `CreateIssue(ctx, client, in CreateIssueInput) (*github.Issue, error)` | 이슈 생성 |
 | `UpdateIssue(ctx, client, owner, repo string, number int, in UpdateIssueInput) (*github.Issue, error)` | 제목/본문/담당자/라벨/마일스톤 수정 |
@@ -79,6 +79,8 @@ GitHub의 Issue Comments API는 시스템 이벤트(라벨 변경 등)를 별도
 | `MergePullRequest(ctx, client, owner, repo string, number int, in MergePullRequestInput) (*github.PullRequestMergeResult, error)` | PR 병합 실행. `in.MergeMethod`로 merge/squash/rebase 지정(기본 merge) |
 
 PR 승인은 별도 함수를 두지 않는다 — GitHub REST API 자체가 승인을 "APPROVE 이벤트로 리뷰 제출"로 표현하므로, pr_review.go의 `CreateReview(..., Event: "APPROVE")`가 이미 담당한다.
+
+`ListPullRequestsInput`에는 이슈(`Since`)·워크플로우 실행(`Created`)과 달리 시간 기준 필터가 없다 — GitHub REST API의 PR 목록 엔드포인트 자체가 시간 필터를 지원하지 않기 때문에(`Sort`/`Direction`만 가능) SDK로도 채울 수 없다. 폴링처럼 "특정 시각 이후 갱신분만" 필요한 소비 쪽은 `Sort: "updated", Direction: "desc"`로 받은 뒤 커서 이전 항목이 나올 때까지 페이지 단위로 직접 스캔해야 한다.
 
 ### PR 변경 파일 (pr_diff.go)
 
@@ -130,7 +132,7 @@ GitHub 라벨은 저장소 단위로만 존재한다 — `pkg/gitlab`의 그룹 
 | 함수 | 설명 |
 |---|---|
 | `ListWorkflows(ctx, client, owner, repo string, page, perPage int) (*github.Workflows, *github.Response, error)` | 레포의 워크플로우 정의(`.github/workflows/*.yml`) 목록 조회 |
-| `ListWorkflowRuns(ctx, client, in ListWorkflowRunsInput) (*github.WorkflowRuns, *github.Response, error)` | 레포 전체 워크플로우 실행 이력 조회(상태/브랜치/이벤트/actor 필터, 워크플로우 무관) |
+| `ListWorkflowRuns(ctx, client, in ListWorkflowRunsInput) (*github.WorkflowRuns, *github.Response, error)` | 레포 전체 워크플로우 실행 이력 조회(상태/브랜치/이벤트/actor 필터, 워크플로우 무관). `in.Created`로 GitHub 날짜 qualifier 문법(예: `">=2026-07-19T00:00:00Z"`) 필터 가능(폴링용) |
 | `GetWorkflowRun(ctx, client, owner, repo string, runID int64) (*github.WorkflowRun, error)` | 워크플로우 실행(run) 단건 상세 조회 |
 | `ListWorkflowJobs(ctx, client, in ListWorkflowJobsInput) (*github.Jobs, *github.Response, error)` | 특정 run 내 job 목록 조회 |
 | `GetWorkflowJob(ctx, client, owner, repo string, jobID int64) (*github.WorkflowJob, error)` | job 단건 상세 조회(어느 step에서 실패했는지) |
