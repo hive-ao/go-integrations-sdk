@@ -4,6 +4,7 @@ package gitlab
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/xanzy/go-gitlab"
 )
@@ -21,6 +22,10 @@ type ListIssuesInput struct {
 	PerPage     int
 	OrderBy     string
 	Sort        string
+	// UpdatedAfter, if non-nil, limits results to issues updated at or
+	// after this time (GitLab's updated_after query param) — useful for
+	// polling for changes since a cursor.
+	UpdatedAfter *time.Time
 }
 
 // ListIssues lists the issues of in.ProjectPath. The returned *gitlab.Response
@@ -53,6 +58,9 @@ func ListIssues(client *gitlab.Client, in ListIssuesInput) ([]*gitlab.Issue, *gi
 	}
 	if in.Assignee != "" {
 		opt.AssigneeUsername = gitlab.Ptr(in.Assignee)
+	}
+	if in.UpdatedAfter != nil {
+		opt.UpdatedAfter = in.UpdatedAfter
 	}
 
 	issues, resp, err := client.Issues.ListProjectIssues(in.ProjectPath, opt)

@@ -5,6 +5,7 @@ package gitlab
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/xanzy/go-gitlab"
 )
@@ -22,6 +23,10 @@ type ListMergeRequestsInput struct {
 	PerPage      int
 	OrderBy      string
 	Sort         string
+	// UpdatedAfter, if non-nil, limits results to merge requests updated
+	// at or after this time (GitLab's updated_after query param) —
+	// useful for polling for changes since a cursor.
+	UpdatedAfter *time.Time
 }
 
 // ListMergeRequests lists the merge requests of in.ProjectPath. The
@@ -59,6 +64,9 @@ func ListMergeRequests(client *gitlab.Client, in ListMergeRequestsInput) ([]*git
 			return nil, nil, err
 		}
 		opt.AssigneeID = gitlab.AssigneeID(userID)
+	}
+	if in.UpdatedAfter != nil {
+		opt.UpdatedAfter = in.UpdatedAfter
 	}
 
 	mrs, resp, err := client.MergeRequests.ListProjectMergeRequests(in.ProjectPath, opt)

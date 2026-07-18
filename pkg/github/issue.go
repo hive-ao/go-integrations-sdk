@@ -5,6 +5,7 @@ package github
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/google/go-github/v69/github"
 )
@@ -22,6 +23,10 @@ type ListIssuesInput struct {
 	Direction string
 	Page      int
 	PerPage   int
+	// Since, if non-zero, limits results to issues updated at or after
+	// this time (GitHub's since query param) — useful for polling for
+	// changes since a cursor.
+	Since time.Time
 }
 
 // ListIssues lists the issues of a repository. GitHub's Issues API also
@@ -36,6 +41,7 @@ func ListIssues(ctx context.Context, client *github.Client, in ListIssuesInput) 
 		Labels:      in.Labels,
 		Sort:        in.Sort,
 		Direction:   in.Direction,
+		Since:       in.Since,
 		ListOptions: github.ListOptions{Page: in.Page, PerPage: in.PerPage},
 	}
 

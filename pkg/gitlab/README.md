@@ -45,7 +45,7 @@ mrs, resp, err := sdkgitlab.ListMergeRequests(client, sdkgitlab.ListMergeRequest
 
 | 함수 | 설명 |
 |---|---|
-| `ListMergeRequests(client, in ListMergeRequestsInput) ([]*gitlab.MergeRequest, *gitlab.Response, error)` | 프로젝트 단위 MR 목록 조회 |
+| `ListMergeRequests(client, in ListMergeRequestsInput) ([]*gitlab.MergeRequest, *gitlab.Response, error)` | 프로젝트 단위 MR 목록 조회. `in.UpdatedAfter`로 특정 시각 이후 갱신된 MR만 좁혀 조회 가능(폴링용) |
 | `ListGroupMergeRequests(client, in ListGroupMergeRequestsInput) ([]*gitlab.MergeRequest, *gitlab.Response, error)` | 그룹 전체(하위 프로젝트 포함) MR 목록 조회 |
 | `GetMergeRequest(client, projectPath string, iid int) (*gitlab.MergeRequest, error)` | MR 상세 조회 |
 | `CreateMergeRequest(client, in CreateMergeRequestInput) (*gitlab.MergeRequest, error)` | MR 생성 |
@@ -71,7 +71,7 @@ MR 삭제 엔드포인트는 감싸지 않는다 — 대부분 `CloseMergeReques
 
 | 함수 | 설명 |
 |---|---|
-| `ListIssues(client, in ListIssuesInput) ([]*gitlab.Issue, *gitlab.Response, error)` | 프로젝트 단위 이슈 목록 조회 |
+| `ListIssues(client, in ListIssuesInput) ([]*gitlab.Issue, *gitlab.Response, error)` | 프로젝트 단위 이슈 목록 조회. `in.UpdatedAfter`로 특정 시각 이후 갱신된 이슈만 좁혀 조회 가능(폴링용) |
 | `ListGroupIssues(client, in ListGroupIssuesInput) ([]*gitlab.Issue, *gitlab.Response, error)` | 그룹 전체(하위 프로젝트 포함) 이슈 목록 조회 |
 | `GetIssue(client, projectPath string, iid int) (*gitlab.Issue, error)` | 이슈 상세 조회 |
 | `CreateIssue(client, in CreateIssueInput) (*gitlab.Issue, error)` | 이슈 생성. `Assignees []string`으로 다중 담당자 지정 가능 |

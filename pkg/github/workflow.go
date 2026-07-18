@@ -32,6 +32,11 @@ type ListWorkflowRunsInput struct {
 	Actor   string
 	Page    int
 	PerPage int
+	// Created filters runs by creation/update time using GitHub's date
+	// qualifier syntax (e.g. ">=2026-07-19T00:00:00Z"), useful for
+	// polling for runs since a cursor. See GitHub's "Understanding the
+	// search syntax" docs for the full qualifier grammar.
+	Created string
 }
 
 // ListWorkflowRuns lists the workflow runs of in.Owner/in.Repo. The returned
@@ -42,6 +47,7 @@ func ListWorkflowRuns(ctx context.Context, client *github.Client, in ListWorkflo
 		Branch:      in.Branch,
 		Event:       in.Event,
 		Actor:       in.Actor,
+		Created:     in.Created,
 		ListOptions: github.ListOptions{Page: in.Page, PerPage: in.PerPage},
 	}
 
