@@ -4,6 +4,7 @@ package gitlab
 
 import (
 	"fmt"
+	"io"
 
 	"github.com/xanzy/go-gitlab"
 )
@@ -85,4 +86,58 @@ func GetJob(client *gitlab.Client, projectPath string, jobID int) (*gitlab.Job, 
 		return nil, fmt.Errorf("job을 조회할 수 없습니다 (%s #%d): %w", projectPath, jobID, err)
 	}
 	return job, nil
+}
+
+// GetJobTrace fetches the log (trace) of a single job.
+func GetJobTrace(client *gitlab.Client, projectPath string, jobID int) (string, error) {
+	trace, _, err := client.Jobs.GetTraceFile(projectPath, jobID)
+	if err != nil {
+		return "", fmt.Errorf("job 로그를 조회할 수 없습니다 (%s #%d): %w", projectPath, jobID, err)
+	}
+
+	b, err := io.ReadAll(trace)
+	if err != nil {
+		return "", fmt.Errorf("job 로그를 읽을 수 없습니다 (%s #%d): %w", projectPath, jobID, err)
+	}
+	return string(b), nil
+}
+
+// RetryJob retries a single failed or canceled job.
+func RetryJob(client *gitlab.Client, projectPath string, jobID int) (*gitlab.Job, error) {
+	job, _, err := client.Jobs.RetryJob(projectPath, jobID)
+	if err != nil {
+		return nil, fmt.Errorf("job을 재시도할 수 없습니다 (%s #%d): %w", projectPath, jobID, err)
+	}
+	return job, nil
+}
+
+// RetryPipelineBuild retries every failed or canceled job of a pipeline —
+// the same action as GitLab's UI "Retry" button. Jobs that already
+// succeeded are left untouched.
+func RetryPipelineBuild(client *gitlab.Client, projectPath string, pipelineID int) (*gitlab.Pipeline, error) {
+	pipeline, _, err := client.Pipelines.RetryPipelineBuild(projectPath, pipelineID)
+	if err != nil {
+		return nil, fmt.Errorf("파이프라인을 재시도할 수 없습니다 (%s #%d): %w", projectPath, pipelineID, err)
+	}
+	return pipeline, nil
+}
+
+// CancelJob cancels a single running job. The job can be retried afterwards
+// via RetryJob.
+func CancelJob(client *gitlab.Client, projectPath string, jobID int) (*gitlab.Job, error) {
+	job, _, err := client.Jobs.CancelJob(projectPath, jobID)
+	if err != nil {
+		return nil, fmt.Errorf("job을 취소할 수 없습니다 (%s #%d): %w", projectPath, jobID, err)
+	}
+	return job, nil
+}
+
+// CancelPipelineBuild cancels every running job of a pipeline. The
+// pipeline can be retried afterwards via RetryPipelineBuild.
+func CancelPipelineBuild(client *gitlab.Client, projectPath string, pipelineID int) (*gitlab.Pipeline, error) {
+	pipeline, _, err := client.Pipelines.CancelPipelineBuild(projectPath, pipelineID)
+	if err != nil {
+		return nil, fmt.Errorf("파이프라인을 취소할 수 없습니다 (%s #%d): %w", projectPath, pipelineID, err)
+	}
+	return pipeline, nil
 }

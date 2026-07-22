@@ -136,8 +136,14 @@ GitHub 라벨은 저장소 단위로만 존재한다 — `pkg/gitlab`의 그룹 
 | `GetWorkflowRun(ctx, client, owner, repo string, runID int64) (*github.WorkflowRun, error)` | 워크플로우 실행(run) 단건 상세 조회 |
 | `ListWorkflowJobs(ctx, client, in ListWorkflowJobsInput) (*github.Jobs, *github.Response, error)` | 특정 run 내 job 목록 조회 |
 | `GetWorkflowJob(ctx, client, owner, repo string, jobID int64) (*github.WorkflowJob, error)` | job 단건 상세 조회(어느 step에서 실패했는지) |
+| `GetWorkflowJobLogsURL(ctx, client, owner, repo string, jobID int64) (*url.URL, error)` | job 로그 내용을 서빙하는 presigned URL 조회. URL은 별도 인증 없이 바로 GET으로 로그 내용을 받을 수 있다(짧은 시간 후 만료) |
+| `RerunWorkflowJob(ctx, client, owner, repo string, jobID int64) error` | 실패/취소된 job 하나 재시도 |
+| `RerunFailedWorkflowJobs(ctx, client, owner, repo string, runID int64) error` | run 내 실패한 job을 모두 재시도(`pkg/gitlab`의 `RetryPipelineBuild`와 동일 의미). 이미 성공한 job은 건드리지 않는다 |
+| `CancelWorkflowRun(ctx, client, owner, repo string, runID int64) error` | 실행 중인 run을 취소. `RerunFailedWorkflowJobs`로 되돌릴 수 있다. GitHub Actions는 job 단위 취소 엔드포인트가 없어 항상 run 단위다 |
 
-특정 워크플로우 파일 기준으로 실행 이력을 좁히는 조회(`ListWorkflowRunsByID`/`ListWorkflowRunsByFileName`), 트리거(`CreateWorkflowDispatchEvent*`), 재시도·취소(`RerunWorkflowByID`/`CancelWorkflowRunByID` 등), 아티팩트·로그 다운로드는 감싸지 않는다 — `pkg/gitlab`의 pipeline.go와 동일하게 조회까지만 지원한다.
+특정 워크플로우 파일 기준으로 실행 이력을 좁히는 조회(`ListWorkflowRunsByID`/`ListWorkflowRunsByFileName`), 트리거(`CreateWorkflowDispatchEvent*`), 아티팩트 다운로드, 로그 전체(zip) 다운로드는 감싸지 않는다. 재시도·취소·job 로그 조회는 AI가 워크플로우 실패를 모니터링·복구하는 용도로 추가했다 — 취소는 재시도로 되돌릴 수 있는 동작이라 삭제처럼 비가역적인 위험은 없다(사용자 확인, 2026-07-22).
+
+`GetWorkflowJobLogsURL`은 `go-github`의 `GetWorkflowJobLogs`를 그대로 감싼 것으로, SDK가 별도로 로그 내용을 내려받아 반환하지 않는다 — 필요하면 호출자가 반환된 URL로 직접 GET한다.
 
 ### 웹훅 (webhook.go)
 
@@ -162,4 +168,4 @@ GitHub 라벨은 저장소 단위로만 존재한다 — `pkg/gitlab`의 그룹 
 
 ## 범위 밖
 
-- GitHub Actions 워크플로우 **트리거/재시도/취소**(조회는 workflow.go가 지원, 위 참고), Release, Organization/Team 관리 — go-github-cli 요구사항이 구체화되면 별도 작업으로 추가한다.
+- GitHub Actions 워크플로우 **트리거**, 아티팩트·전체 로그(zip) 다운로드(job 단위 재시도·취소·로그 URL 조회는 workflow.go가 지원, 위 참고), Release, Organization/Team 관리 — go-github-cli 요구사항이 구체화되면 별도 작업으로 추가한다.
