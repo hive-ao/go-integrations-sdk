@@ -5,6 +5,7 @@ package github
 import (
 	"context"
 	"fmt"
+	"net/url"
 
 	"github.com/google/go-github/v69/github"
 )
@@ -97,4 +98,51 @@ func GetWorkflowJob(ctx context.Context, client *github.Client, owner, repo stri
 		return nil, fmt.Errorf("워크플로우 job을 조회할 수 없습니다 (%s/%s #%d): %w", owner, repo, jobID, err)
 	}
 	return job, nil
+}
+
+// workflowJobLogsMaxRedirects is the redirect hop count GitHub's job-logs
+// endpoint needs to resolve to the presigned blob-storage URL that actually
+// serves the log content (see go-github's own tests for this value).
+const workflowJobLogsMaxRedirects = 1
+
+// GetWorkflowJobLogsURL fetches the presigned URL that serves the log
+// content of a single workflow job. The URL is short-lived and requires no
+// further authentication — callers fetch it directly to read the log.
+func GetWorkflowJobLogsURL(ctx context.Context, client *github.Client, owner, repo string, jobID int64) (*url.URL, error) {
+	logURL, _, err := client.Actions.GetWorkflowJobLogs(ctx, owner, repo, jobID, workflowJobLogsMaxRedirects)
+	if err != nil {
+		return nil, fmt.Errorf("워크플로우 job 로그 URL을 조회할 수 없습니다 (%s/%s #%d): %w", owner, repo, jobID, err)
+	}
+	return logURL, nil
+}
+
+// RerunWorkflowJob reruns a single failed or canceled workflow job.
+func RerunWorkflowJob(ctx context.Context, client *github.Client, owner, repo string, jobID int64) error {
+	_, err := client.Actions.RerunJobByID(ctx, owner, repo, jobID)
+	if err != nil {
+		return fmt.Errorf("워크플로우 job을 재시도할 수 없습니다 (%s/%s #%d): %w", owner, repo, jobID, err)
+	}
+	return nil
+}
+
+// RerunFailedWorkflowJobs reruns every failed job of a workflow run — the
+// same action as GitLab's RetryPipelineBuild. Jobs that already succeeded
+// are left untouched.
+func RerunFailedWorkflowJobs(ctx context.Context, client *github.Client, owner, repo string, runID int64) error {
+	_, err := client.Actions.RerunFailedJobsByID(ctx, owner, repo, runID)
+	if err != nil {
+		return fmt.Errorf("워크플로우 실행을 재시도할 수 없습니다 (%s/%s #%d): %w", owner, repo, runID, err)
+	}
+	return nil
+}
+
+// CancelWorkflowRun cancels every running job of a workflow run. GitHub
+// Actions has no per-job cancel endpoint — cancellation is always
+// run-wide. The run can be retried afterwards via RerunFailedWorkflowJobs.
+func CancelWorkflowRun(ctx context.Context, client *github.Client, owner, repo string, runID int64) error {
+	_, err := client.Actions.CancelWorkflowRunByID(ctx, owner, repo, runID)
+	if err != nil {
+		return fmt.Errorf("워크플로우 실행을 취소할 수 없습니다 (%s/%s #%d): %w", owner, repo, runID, err)
+	}
+	return nil
 }

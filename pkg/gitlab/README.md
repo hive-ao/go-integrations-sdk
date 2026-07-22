@@ -126,8 +126,13 @@ MR 삭제 엔드포인트는 감싸지 않는다 — 대부분 `CloseMergeReques
 | `GetPipeline(client, projectPath string, pipelineID int) (*gitlab.Pipeline, error)` | 파이프라인 단건 상세 조회(duration/web_url/detailed_status 포함) |
 | `ListPipelineJobs(client, projectPath string, pipelineID int, page, perPage int) ([]*gitlab.Job, *gitlab.Response, error)` | 파이프라인 내 스테이지별 job 목록 조회 |
 | `GetJob(client, projectPath string, jobID int) (*gitlab.Job, error)` | job 단건 상세 조회(로그 URL 등) |
+| `GetJobTrace(client, projectPath string, jobID int) (string, error)` | job 실패 로그(trace) 전체 내용 조회 |
+| `RetryJob(client, projectPath string, jobID int) (*gitlab.Job, error)` | 실패/취소된 job 하나 재시도 |
+| `RetryPipelineBuild(client, projectPath string, pipelineID int) (*gitlab.Pipeline, error)` | 파이프라인 내 실패/취소된 job을 모두 재시도(GitLab UI의 "Retry" 버튼과 동일). 이미 성공한 job은 건드리지 않는다 |
+| `CancelJob(client, projectPath string, jobID int) (*gitlab.Job, error)` | 실행 중인 job 하나 취소. `RetryJob`으로 되돌릴 수 있다 |
+| `CancelPipelineBuild(client, projectPath string, pipelineID int) (*gitlab.Pipeline, error)` | 파이프라인 내 실행 중인 job을 모두 취소. `RetryPipelineBuild`로 되돌릴 수 있다 |
 
-파이프라인/job 트리거·재시도·취소(`CreatePipeline`/`RetryPipelineBuild`/`CancelPipelineBuild`/`RetryJob`/`CancelJob` 등)는 감싸지 않는다 — mr.go가 MR 병합 실행을 감싸지 않는 것과 같은 원칙(조회·상태 확인까지만 지원).
+파이프라인 트리거(`CreatePipeline`)는 감싸지 않는다. 재시도·취소·로그 조회는 AI가 파이프라인 실패를 모니터링·복구하는 용도로 추가했다 — 취소는 재시도로 되돌릴 수 있는 동작이라 삭제처럼 비가역적인 위험은 없다(사용자 확인, 2026-07-22).
 
 ### 웹훅 (webhook.go)
 
