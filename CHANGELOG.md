@@ -2,7 +2,7 @@
 
 ## 2026-07-24
 
-`pkg/dooray/admin.go`에 부서(Department) Admin API 추가 — `ListDepartments`(`GET /admin/v1/departments`, 트리 순회용 `TopLevelOnly`/`ParentDepartmentID` 필터), `ListDepartmentMembers`(`GET /admin/v1/department-members`, 멤버-부서 매핑 전수 조회). `pkg/dooray/member.go`의 `Member`에도 `DepartmentID`/`DepartmentName`/`DepartmentPath`(caller-enriched) 필드 추가. go-dooray-agent의 조직도(부서 계층) 동기화 기능에 필요해 신설. 상세 내용은 `changelog/20260724.md` 참고.
+`pkg/dooray/admin.go`에 부서(Department) Admin API 추가 — `ListDepartments`(`GET /admin/v1/departments`, 트리 순회용 `TopLevelOnly`/`ParentDepartmentID` 필터), `ListDepartmentMembers`(`GET /admin/v1/department-members`, 멤버-부서 매핑 전수 조회). `pkg/dooray/member.go`의 `Member`에도 `DepartmentID`/`DepartmentName`/`DepartmentPath`, `GroupID`/`GroupName`(모두 caller-enriched) 필드 추가. go-dooray-agent의 조직도(부서 계층) 동기화·그룹 단위 조회 기능에 필요해 신설. 상세 내용은 `changelog/20260724.md` 참고.
 
 ## 2026-07-22
 
