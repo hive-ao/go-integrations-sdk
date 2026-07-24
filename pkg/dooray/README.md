@@ -114,6 +114,8 @@ Dooray REST API에는 업무 삭제 엔드포인트가 없다(완료 처리만 �
 | `ListMembers(opts ListMembersOptions) ([]AdminMember, int, error)` | 조직 전체 회원 목록 조회 |
 | `GetMember(memberID string) (*AdminMember, error)` | 회원 상세 조회 |
 | `ListOrganizations() ([]AdminOrganization, error)` | 테넌트의 하위 조직 목록 조회 |
+| `ListDepartments(opts ListDepartmentsOptions) ([]AdminDepartment, error)` | 부서 목록 조회. 응답에 상위 부서 ID가 없어 트리 구성 시 `TopLevelOnly`(각 조직의 최상위 부서) → `ParentDepartmentID`로 하위 부서를 반복 조회하며 호출자가 직접 계층을 구성해야 함 |
+| `ListDepartmentMembers(opts ListDepartmentMembersOptions) ([]AdminDepartmentMember, error)` | 부서-멤버 매핑 조회. 필터 없이 호출하면 테넌트 전체 매핑을 한 번에 순회 — 멤버별 최종 부서는 `PrimaryFlag=true` 항목으로 판별 |
 
 ### 웹훅 (hook.go, webhook.go)
 

@@ -161,3 +161,149 @@ func (c *AdminClient) ListOrganizations() ([]AdminOrganization, error) {
 	}
 	return orgs, nil
 }
+
+// AdminDepartment represents one department entry from ListDepartments.
+type AdminDepartment struct {
+	ID             string
+	ExternalKey    string
+	Name           string
+	MemberCount    int
+	PrimaryFlag    bool // true면 소속 조직(organization)의 최상위 부서
+	OrganizationID string
+}
+
+type adminDepartmentDTO struct {
+	ID           flexID `json:"id"`
+	ExternalKey  string `json:"externalKey"`
+	Name         string `json:"name"`
+	MemberCount  int    `json:"memberCount"`
+	PrimaryFlag  bool   `json:"primaryFlag"`
+	Organization struct {
+		ID flexID `json:"id"`
+	} `json:"organization"`
+}
+
+func (d adminDepartmentDTO) toDepartment() AdminDepartment {
+	return AdminDepartment{
+		ID:             string(d.ID),
+		ExternalKey:    d.ExternalKey,
+		Name:           d.Name,
+		MemberCount:    d.MemberCount,
+		PrimaryFlag:    d.PrimaryFlag,
+		OrganizationID: string(d.Organization.ID),
+	}
+}
+
+// ListDepartmentsOptions holds filters for ListDepartments.
+type ListDepartmentsOptions struct {
+	// ParentDepartmentID, when set, limits the result to the direct
+	// children of that department.
+	ParentDepartmentID string
+	// TopLevelOnly requests type=organization — only each organization's
+	// root department. Combine with an empty ParentDepartmentID to
+	// discover every tree's starting point before walking down.
+	TopLevelOnly bool
+}
+
+// ListDepartments lists departments matching opts, looping through all
+// pages internally. The response never includes a parent department ID, so
+// building a full tree requires calling this once with TopLevelOnly to get
+// each organization's root, then repeatedly with ParentDepartmentID set to
+// each department found so far — the caller tracks parent/child
+// relationships itself during traversal.
+func (c *AdminClient) ListDepartments(opts ListDepartmentsOptions) ([]AdminDepartment, error) {
+	const pageSize = 100
+	var all []AdminDepartment
+	for page := 0; ; page++ {
+		u := fmt.Sprintf("%s/admin/v1/departments?page=%d&size=%d", c.host, page, pageSize)
+		if opts.TopLevelOnly {
+			u += "&type=organization"
+		}
+		if opts.ParentDepartmentID != "" {
+			u += "&parentDepartmentId=" + url.QueryEscape(opts.ParentDepartmentID)
+		}
+		body, err := c.get(u)
+		if err != nil {
+			return nil, fmt.Errorf("list departments: %w", err)
+		}
+		var resp struct {
+			TotalCount int                  `json:"totalCount"`
+			Result     []adminDepartmentDTO `json:"result"`
+		}
+		if err := json.Unmarshal(body, &resp); err != nil {
+			return nil, fmt.Errorf("parse departments: %w", err)
+		}
+		for _, r := range resp.Result {
+			all = append(all, r.toDepartment())
+		}
+		if len(resp.Result) == 0 || (page+1)*pageSize >= resp.TotalCount {
+			break
+		}
+	}
+	return all, nil
+}
+
+// AdminDepartmentMember represents one organizationMember-department
+// mapping from ListDepartmentMembers.
+type AdminDepartmentMember struct {
+	OrganizationMemberID string
+	DepartmentID         string
+	PrimaryFlag          bool // true면 이 부서가 해당 멤버의 대표(최종) 부서
+	LeaderFlag           bool
+}
+
+// ListDepartmentMembersOptions holds filters for ListDepartmentMembers.
+type ListDepartmentMembersOptions struct {
+	// OrganizationMemberID, when set, limits the result to that member's
+	// department memberships. Leave empty to fetch every mapping in the
+	// tenant in one paginated sweep.
+	OrganizationMemberID string
+}
+
+// ListDepartmentMembers lists organizationMember-department mappings
+// matching opts, looping through all pages internally. Called with no
+// filter, it returns every member's department assignment in the tenant —
+// the primary source for resolving each member's final (leaf) department
+// via the PrimaryFlag on each mapping.
+func (c *AdminClient) ListDepartmentMembers(opts ListDepartmentMembersOptions) ([]AdminDepartmentMember, error) {
+	const pageSize = 100
+	var all []AdminDepartmentMember
+	for page := 0; ; page++ {
+		u := fmt.Sprintf("%s/admin/v1/department-members?page=%d&size=%d", c.host, page, pageSize)
+		if opts.OrganizationMemberID != "" {
+			u += "&organizationMemberId=" + url.QueryEscape(opts.OrganizationMemberID)
+		}
+		body, err := c.get(u)
+		if err != nil {
+			return nil, fmt.Errorf("list department members: %w", err)
+		}
+		var resp struct {
+			TotalCount int `json:"totalCount"`
+			Result     []struct {
+				OrganizationMember struct {
+					ID flexID `json:"id"`
+				} `json:"organizationMember"`
+				Department struct {
+					ID flexID `json:"id"`
+				} `json:"department"`
+				PrimaryFlag bool `json:"primaryFlag"`
+				LeaderFlag  bool `json:"leaderFlag"`
+			} `json:"result"`
+		}
+		if err := json.Unmarshal(body, &resp); err != nil {
+			return nil, fmt.Errorf("parse department members: %w", err)
+		}
+		for _, r := range resp.Result {
+			all = append(all, AdminDepartmentMember{
+				OrganizationMemberID: string(r.OrganizationMember.ID),
+				DepartmentID:         string(r.Department.ID),
+				PrimaryFlag:          r.PrimaryFlag,
+				LeaderFlag:           r.LeaderFlag,
+			})
+		}
+		if len(resp.Result) == 0 || (page+1)*pageSize >= resp.TotalCount {
+			break
+		}
+	}
+	return all, nil
+}
