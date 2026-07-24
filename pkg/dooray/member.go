@@ -43,8 +43,9 @@ func (c *Client) GetMe() (*Me, error) {
 }
 
 // Member is a Dooray project member, optionally enriched with a linked
-// GitLab account (Organization/GitLab fields are left zero-value when the
-// caller hasn't enriched them — FetchMembers never populates GitLab*).
+// GitLab account and department info (Organization/Department/GitLab
+// fields are left zero-value when the caller hasn't enriched them —
+// FetchMembers never populates GitLab* or Department*).
 type Member struct {
 	OrganizationMemberID string
 	Name                 string
@@ -52,6 +53,9 @@ type Member struct {
 	UserCode             string
 	OrganizationID       string // defaultOrganization.id
 	OrganizationName     string // caller-enriched (e.g. via AdminClient); empty unless set
+	DepartmentID         string // caller-enriched (e.g. via AdminClient department-members); final (leaf) department
+	DepartmentName       string // caller-enriched; leaf department's name only
+	DepartmentPath       string // caller-enriched; full path from root, e.g. "회사/개발본부/개발1팀"
 	GitLabID             string
 	GitLabUsername       string
 	GitLabName           string
