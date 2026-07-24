@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-07-24
+
+`pkg/dooray/admin.go`에 부서(Department) Admin API 추가 — `ListDepartments`(`GET /admin/v1/departments`, 트리 순회용 `TopLevelOnly`/`ParentDepartmentID` 필터), `ListDepartmentMembers`(`GET /admin/v1/department-members`, 멤버-부서 매핑 전수 조회). go-dooray-agent의 조직도(부서 계층) 동기화 기능에 필요해 신설. 상세 내용은 `changelog/20260724.md` 참고.
+
 ## 2026-07-22
 
 `pkg/gitlab/pipeline.go`에 job 재시도(`RetryJob`)·취소(`CancelJob`)·로그 조회(`GetJobTrace`)·파이프라인 전체 재시도(`RetryPipelineBuild`)/취소(`CancelPipelineBuild`) 추가. `pkg/github/workflow.go`에 job 재시도(`RerunWorkflowJob`)·로그 URL 조회(`GetWorkflowJobLogsURL`)·run 전체 재시도(`RerunFailedWorkflowJobs`)/취소(`CancelWorkflowRun`) 추가. 파이프라인 장애 대응 중 GitLab job 재시도·로그 조회를 REST API로 직접 curl 우회하고 있던 공백을 메웠다 — AI가 파이프라인 실패를 모니터링·복구할 수 있게 하려는 목적. 취소는 재시도로 되돌릴 수 있어 삭제처럼 비가역적이지 않다고 판단해 함께 포함했다. 상세 내용은 `changelog/20260722.md` 참고.
