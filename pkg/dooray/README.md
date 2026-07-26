@@ -46,11 +46,27 @@ Dooray REST API에는 태그 이름·색상 수정, 태그 삭제 엔드포인�
 | `GetPost(projectID, postID string) (*PostDetail, error)` | 업무 상세 조회(본문 포함) |
 | `FetchPostByNumber(projectID, number string) (*Post, error)` | 업무 번호로 단건 조회 |
 | `ResolvePost(client *Client, projectID, projectCode, id string) (postID, taskNumber string, err error)` | 번호 또는 ID 중 무엇이 들어와도 postID로 정규화 |
-| `CreatePost(projectID, subject, body string) (string, error)` | 업무 등록 |
-| `UpdatePost(projectID, postID, subject, body string) error` | 업무 수정 |
+| `CreatePost(projectID, subject, body string) (string, error)` | 단순 업무 등록(호환 API) |
+| `CreatePostWithInput(projectID string, in CreatePostInput) (string, error)` | 담당자·참조자·만기일·단계·태그·우선순위를 포함한 업무 등록 |
+| `UpdatePost(projectID, postID, subject, body string) error` | 제목·본문 수정(호환 API) |
+| `UpdatePostWithInput(projectID, postID string, in UpdatePostInput) error` | 담당자·참조자와 일정 메타데이터를 포함한 업무 수정 |
 | `UpdatePostTags(projectID, postID string, tagIDs []string) error` | 업무 태그 지정 — **기존 태그를 전부 교체**(부분 추가/제거 API 없음) |
 | `SetPostWorkflow(projectID, postID, workflowID string) error` | 업무 워크플로(상태) 변경 |
 | `SetPostDone(projectID, postID string) error` | 업무를 완료 처리 |
+
+`ListPostsOptions`는 작성자, 담당자, 참조자, 담당자 수, 태그,
+상위 업무, 업무 번호, 워크플로, 단계, 제목, 생성·수정·만기 기간과 정렬
+필터를 지원한다. `ParentPostID`로 직접 하위 업무를 조회할 수 있지만
+상위·하위 관계 설정·변경과 프로젝트 간 이동은 제공하지 않는다.
+
+### 단계/마일스톤 (milestone.go)
+
+| 함수 | 설명 |
+|---|---|
+| `CreateMilestone(projectID string, in CreateMilestoneInput) (string, error)` | 단계 생성 |
+| `ListMilestones(projectID string, opts ListMilestonesOptions) ([]Milestone, int, error)` | 단계 목록 |
+| `GetMilestone(projectID, milestoneID string) (*Milestone, error)` | 단계 상세 |
+| `UpdateMilestone(projectID, milestoneID string, in UpdateMilestoneInput) error` | 단계 수정 |
 
 Dooray REST API에는 업무 삭제 엔드포인트가 없다(완료 처리만 가능).
 
@@ -119,7 +135,7 @@ Dooray REST API에는 업무 삭제 엔드포인트가 없다(완료 처리만 �
 
 ### 웹훅 (hook.go, webhook.go)
 
-Dooray가 업무/프로젝트 이벤트 발생 시 등록된 URL로 보내는 웹훅을 다룬다. 반대 방향(GitLab 등 외부 서비스 → Dooray 메신저)의 IncomingHook과는 다른 기능이다. 상세 페이로드 스펙은 `../../docs/apis/Dooray API Summary.md`의 "Project > Hooks" 절 참고.
+Dooray가 업무/프로젝트 이벤트 발생 시 등록된 URL로 보내는 웹훅을 다룬다. 반대 방향(GitLab 등 외부 서비스 → Dooray 메신저)의 IncomingHook과는 다른 기능이다. 상세 페이로드 스펙은 `../../../docs/apis/Dooray API.md`의 "Project > Hooks" 절 참고.
 
 | 함수 | 설명 |
 |---|---|

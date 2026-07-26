@@ -64,7 +64,7 @@ agent의 `internal/dooray/task.go`가 쓰던 `postNumberFrom`/`postNumberTo` 쿼
 
 ### pkg/dooray 웹훅 지원 추가
 
-go-dooray-agent가 지금 처리하는 웹훅은 GitLab → agent 방향뿐이고, Dooray가 업무 변경을 외부로 알려주는 반대 방향(Dooray → agent)은 어느 소비 프로젝트에도 구현되어 있지 않았다. `pkg/gitlab`이 `xanzy/go-gitlab`의 `ParseWebhook`을 그대로 쓰는 것과 달리 Dooray는 웹훅 전용 공식 Go SDK가 없어, `hook.go`(훅 등록)·`webhook.go`(수신 페이로드 타입 + `ParseWebhook`)를 새로 작성했다(`docs/apis/Dooray API Summary.md`의 "Project > Hooks" 절 기준, 사용자 확인 2026-07-09).
+go-dooray-agent가 지금 처리하는 웹훅은 GitLab → agent 방향뿐이고, Dooray가 업무 변경을 외부로 알려주는 반대 방향(Dooray → agent)은 어느 소비 프로젝트에도 구현되어 있지 않았다. `pkg/gitlab`이 `xanzy/go-gitlab`의 `ParseWebhook`을 그대로 쓰는 것과 달리 Dooray는 웹훅 전용 공식 Go SDK가 없어, `hook.go`(훅 등록)·`webhook.go`(수신 페이로드 타입 + `ParseWebhook`)를 새로 작성했다(`docs/apis/Dooray API.md`의 "Project > Hooks" 절 기준, 사용자 확인 2026-07-09).
 
 - `CreateProjectHook(projectID, CreateProjectHookInput)`: `POST /project/v1/projects/{id}/hooks` 래핑. `SendEvents`는 `[]string`으로 열어둬 페이로드 파싱을 아직 지원하지 않는 이벤트(`postParentChanged`/`postMoved`/`project` 타입 3종)도 등록만은 가능하게 했다.
 - `ParseWebhook(payload []byte) (HookEventType, any, error)`: 페이로드의 `hookEventType` 필드를 먼저 읽어 9종(`postCreated`/`postTagChanged`/`postWorkflowChanged`/`postDueDateChanged`/`postSubjectChanged`/`postBodyChanged`/`postUserChanged`/`postMilestoneChanged`/`postCommentCreated`)의 구체 타입으로 언마샬링한다. 미지원 이벤트는 에러 반환.
