@@ -236,6 +236,27 @@ MR 삭제 엔드포인트는 감싸지 않는다 — 대부분 `CloseMergeReques
 
 이 SDK 고유 정책이다 (`../../CLAUDE.md` 참고). `DeleteComment`/`DeleteDiscussion`/`DeleteProject`/`DeleteGroup`/`DeleteIssue`/`DeleteMilestone`/`DeleteRelease` 등은 감싸지 않는다 — 필요한 소비 프로젝트는 xanzy/go-gitlab을 직접 호출해 자체 구현한다.
 
+## 필요한 GitLab 토큰 스코프
+
+`NewClient(host, token, ...)`의 `token`은 Personal/Project/Group Access Token 중 아무거나 받는다(`PRIVATE-TOKEN` 헤더로 전달). 어떤 스코프가 필요한지는 실제로 호출하는 함수에 따라 다르다.
+
+| 용도 | 필요 스코프 |
+|---|---|
+| 조회 전용 (`List*`/`Get*`/`Search*`/`GetFileContent`/`ListRepositoryTree`/`GetJobTrace` 등) | `read_api` |
+| 생성·수정이 포함된 함수 (`Create*`/`Update*`/`Apply*`/`RetryJob`/`CancelJob`/`SetCommitStatus`/`AddSpentTime` 등) | `api` |
+
+**GitLab의 액세스 토큰 스코프에는 "쓰기는 되는데 삭제는 안 되는" 세분화된 옵션이 없다** — 쓰기 권한이 하나라도 필요하면 삭제·프로젝트 설정 변경·다른 토큰 회수까지 전부 포함된 `api` 스코프를 줘야 한다. 이 SDK가 `Delete*` 함수를 만들지 않아 이 SDK/CLI를 통해서는 삭제가 일어나지 않지만, `api` 스코프를 가진 토큰 값 자체는 `curl` 등으로 직접 호출하면 기술적으로 삭제도 가능하다 — SDK 정책이 토큰의 실제 권한을 좁혀주지는 않으므로, 토큰 보관(만료 기간을 짧게, `.gitignore` 확인, 노출 시 즉시 Revoke)에 별도로 주의해야 한다.
+
+**이 SDK는 액세스 토큰 발급(Create) 기능 자체를 제공하지 않는다** — GitLab 프로젝트/그룹 액세스 토큰도 "생성은 되는데 회수는 안 되는" 식으로 위험을 분리할 방법이 없어(스코프가 `api`/`read_api` 둘 중 하나뿐이라 쓰기를 넣으면 삭제까지 딸려 옴), 이 SDK의 "위험 기능 제외" 원칙과 맞지 않는다고 판단해 추가하지 않았다(사용자 확인, 2026-07-26). 토큰은 GitLab 웹 UI에서 사람이 직접 발급한다 — 절차는 `go-gitlab-cli`의 README를 참고한다.
+
+### 에러에서 바로 안내받기 (error.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ExplainAPIError(err error) string` | 401/403 에러면 필요한 스코프·발급 경로 안내를 반환, 그 외엔 `""`. `nil`도 안전 |
+
+이 SDK가 반환하는 에러(`fmt.Errorf("...: %w", err)`로 감싼 것 포함)를 그대로 넘겨도 `errors.As`로 원본 `*gitlab.ErrorResponse`를 찾아낸다. 문서(README)만으로는 사람이든 AI든 401/403을 만날 때마다 매번 찾아 읽어야 하므로, "어떤 스코프가 필요한지"라는 지식을 이 SDK가 소유해 모든 소비자(CLI, 향후 다른 도구)가 자동으로 같은 안내를 받도록 중앙화했다(사용자 확인, 2026-07-26). 소비 프로젝트는 자신의 에러 출력 경로에 `hint := gitlab.ExplainAPIError(err); if hint != "" { ... }` 형태로 이어 붙이기만 하면 된다 — `go-gitlab-cli`의 `cliutil.FormatError`가 실제 사용 예다.
+
 ## 의존성 경고
 
 `github.com/xanzy/go-gitlab`은 deprecated 상태이며 공식적으로 `gitlab.com/gitlab-org/api/client-go`로 이전을 권고한다. 소비 프로젝트(go-gitlab-cli 등)가 이미 xanzy 버전(v0.108.0)에 고정돼 있어 이 SDK도 동일 버전을 쓴다 — 마이그레이션은 이 SDK와 소비 프로젝트가 함께 진행해야 하는 별도 작업이다.
