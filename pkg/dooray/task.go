@@ -62,15 +62,78 @@ func (c *Client) FindProject(code string) (*ProjectInfo, error) {
 	return nil, fmt.Errorf("project %q not found", code)
 }
 
+// PostUserInput identifies one assignee or reference user.
+type PostUserInput struct {
+	Type                 string
+	OrganizationMemberID string
+	EmailAddress         string
+	Name                 string
+	ProjectMemberGroupID string
+}
+
+// PostUsersInput holds the assignees and references of a post.
+type PostUsersInput struct {
+	To []PostUserInput
+	CC []PostUserInput
+}
+
+// CreatePostInput holds the writable fields accepted when creating a post.
+type CreatePostInput struct {
+	Subject     string
+	Body        string
+	Users       PostUsersInput
+	DueDate     string
+	MilestoneID string
+	TagIDs      []string
+	Priority    string
+}
+
+// UpdatePostInput holds post fields to update. Pointer fields distinguish
+// an omitted value from an explicit empty value used to clear assignments.
+type UpdatePostInput struct {
+	Subject       string
+	Body          string
+	Users         *PostUsersInput
+	DueDate       *string
+	MilestoneID   *string
+	TagIDs        *[]string
+	Priority      *string
+	EstimatedDays *float64
+	Version       *int
+}
+
 // CreatePost creates a new Dooray task and returns its post ID.
 func (c *Client) CreatePost(projectID, subject, body string) (string, error) {
+	return c.CreatePostWithInput(projectID, CreatePostInput{Subject: subject, Body: body, Priority: "none"})
+}
+
+// CreatePostWithInput creates a post with assignees, references, and
+// scheduling metadata and returns its post ID.
+func (c *Client) CreatePostWithInput(projectID string, in CreatePostInput) (string, error) {
 	payload := map[string]any{
-		"subject": subject,
+		"subject": in.Subject,
 		"body": map[string]string{
 			"mimeType": "text/x-markdown",
-			"content":  body,
+			"content":  in.Body,
 		},
-		"priority": "none",
+	}
+	priority := in.Priority
+	if priority == "" {
+		priority = "none"
+	}
+	payload["priority"] = priority
+	if users := postUsersPayload(in.Users); len(users) > 0 {
+		payload["users"] = users
+	}
+	if in.DueDate != "" {
+		payload["dueDate"] = in.DueDate
+		payload["dueDateFlag"] = true
+	}
+	if in.MilestoneID != "" {
+		payload["milestoneId"] = in.MilestoneID
+	}
+	if len(in.TagIDs) > 0 {
+		payload["tagIds"] = in.TagIDs
 	}
 	data, err := c.postJSON(c.projectBase(projectID)+"/posts", payload)
 	if err != nil {
@@ -89,18 +152,79 @@ func (c *Client) CreatePost(projectID, subject, body string) (string, error) {
 
 // UpdatePost updates the subject and body of an existing Dooray task.
 func (c *Client) UpdatePost(projectID, postID, subject, body string) error {
+	return c.UpdatePostWithInput(projectID, postID, UpdatePostInput{Subject: subject, Body: body})
+}
+
+// UpdatePostWithInput updates a post's content, users, and scheduling
+// metadata. Subject and Body are always sent to preserve the full-update
+// behavior of Dooray's PUT endpoint.
+func (c *Client) UpdatePostWithInput(projectID, postID string, in UpdatePostInput) error {
 	payload := map[string]any{
-		"subject": subject,
+		"subject": in.Subject,
 		"body": map[string]string{
 			"mimeType": "text/x-markdown",
-			"content":  body,
+			"content":  in.Body,
 		},
+	}
+	if in.Users != nil {
+		payload["users"] = postUsersPayload(*in.Users)
+	}
+	if in.DueDate != nil {
+		payload["dueDate"] = *in.DueDate
+		payload["dueDateFlag"] = true
+	}
+	if in.MilestoneID != nil {
+		payload["milestoneId"] = *in.MilestoneID
+	}
+	if in.TagIDs != nil {
+		payload["tagIds"] = *in.TagIDs
+	}
+	if in.Priority != nil {
+		payload["priority"] = *in.Priority
+	}
+	if in.EstimatedDays != nil {
+		payload["estimatedDays"] = *in.EstimatedDays
+	}
+	if in.Version != nil {
+		payload["version"] = *in.Version
 	}
 	_, err := c.sendJSON(http.MethodPut, c.projectBase(projectID)+"/posts/"+postID, payload)
 	if err != nil {
 		return fmt.Errorf("update post: %w", err)
 	}
 	return nil
+}
+
+func postUsersPayload(users PostUsersInput) map[string]any {
+	payload := make(map[string]any)
+	if users.To != nil {
+		payload["to"] = postUserPayloads(users.To)
+	}
+	if users.CC != nil {
+		payload["cc"] = postUserPayloads(users.CC)
+	}
+	return payload
+}
+
+func postUserPayloads(users []PostUserInput) []map[string]any {
+	result := make([]map[string]any, 0, len(users))
+	for _, user := range users {
+		kind := user.Type
+		if kind == "" {
+			kind = "member"
+		}
+		item := map[string]any{"type": kind}
+		switch kind {
+		case "member":
+			item["member"] = map[string]string{"organizationMemberId": user.OrganizationMemberID}
+		case "emailUser":
+			item["emailUser"] = map[string]string{"emailAddress": user.EmailAddress, "name": user.Name}
+		case "group":
+			item["group"] = map[string]string{"projectMemberGroupId": user.ProjectMemberGroupID}
+		}
+		result = append(result, item)
+	}
+	return result
 }
 
 // UpdatePostTags replaces a post's tag assignments. Dooray's PUT
@@ -218,19 +342,37 @@ type PostSummary struct {
 	WorkflowName  string
 	Closed        bool
 	DueDate       string
+	Priority      string
+	MilestoneID   string
+	MilestoneName string
+	ParentPostID  string
+	ParentNumber  int
+	ParentSubject string
+	Users         []TaskUser
 }
 
 // ListPostsOptions holds filters for ListPosts. Zero values are omitted
 // from the request. Multi-value filters map to Dooray's comma-separated
 // query parameter convention (e.g. postWorkflowClasses={},{}).
 type ListPostsOptions struct {
-	TagIDs          []string
-	WorkflowClasses []string
-	WorkflowIDs     []string
-	Subjects        []string
-	Order           string
-	Page            int
-	Size            int
+	FromEmailAddress string
+	FromMemberIDs    []string
+	ToMemberSize     *int
+	ToMemberIDs      []string
+	CCMemberIDs      []string
+	TagIDs           []string
+	ParentPostID     string
+	PostNumber       int
+	WorkflowClasses  []string
+	WorkflowIDs      []string
+	MilestoneIDs     []string
+	Subjects         []string
+	CreatedAt        string
+	UpdatedAt        string
+	DueAt            string
+	Order            string
+	Page             int
+	Size             int
 }
 
 // ListPosts lists one page of posts (tasks) in a project, for callers that
@@ -241,42 +383,46 @@ func (c *Client) ListPosts(projectID string, opts ListPostsOptions) ([]PostSumma
 	if size <= 0 {
 		size = 20
 	}
-	u := fmt.Sprintf("%s/posts?size=%d&page=%d", c.projectBase(projectID), size, opts.Page)
-	if len(opts.TagIDs) > 0 {
-		u += "&tagIds=" + url.QueryEscape(strings.Join(opts.TagIDs, ","))
+	params := url.Values{"size": {strconv.Itoa(size)}, "page": {strconv.Itoa(opts.Page)}}
+	setString := func(key, value string) {
+		if value != "" {
+			params.Set(key, value)
+		}
 	}
-	if len(opts.WorkflowClasses) > 0 {
-		u += "&postWorkflowClasses=" + url.QueryEscape(strings.Join(opts.WorkflowClasses, ","))
+	setList := func(key string, values []string) {
+		if len(values) > 0 {
+			params.Set(key, strings.Join(values, ","))
+		}
 	}
-	if len(opts.WorkflowIDs) > 0 {
-		u += "&postWorkflowIds=" + url.QueryEscape(strings.Join(opts.WorkflowIDs, ","))
+	setString("fromEmailAddress", opts.FromEmailAddress)
+	setList("fromMemberIds", opts.FromMemberIDs)
+	if opts.ToMemberSize != nil {
+		params.Set("toMemberSize", strconv.Itoa(*opts.ToMemberSize))
 	}
-	if len(opts.Subjects) > 0 {
-		u += "&subjects=" + url.QueryEscape(strings.Join(opts.Subjects, ","))
+	setList("toMemberIds", opts.ToMemberIDs)
+	setList("ccMemberIds", opts.CCMemberIDs)
+	setList("tagIds", opts.TagIDs)
+	setString("parentPostId", opts.ParentPostID)
+	if opts.PostNumber > 0 {
+		params.Set("postNumber", strconv.Itoa(opts.PostNumber))
 	}
-	if opts.Order != "" {
-		u += "&order=" + url.QueryEscape(opts.Order)
-	}
+	setList("postWorkflowClasses", opts.WorkflowClasses)
+	setList("postWorkflowIds", opts.WorkflowIDs)
+	setList("milestoneIds", opts.MilestoneIDs)
+	setList("subjects", opts.Subjects)
+	setString("createdAt", opts.CreatedAt)
+	setString("updatedAt", opts.UpdatedAt)
+	setString("dueAt", opts.DueAt)
+	setString("order", opts.Order)
+	u := c.projectBase(projectID) + "/posts?" + params.Encode()
 
 	body, err := c.get(u)
 	if err != nil {
 		return nil, 0, fmt.Errorf("list posts: %w", err)
 	}
 	var resp struct {
-		TotalCount int `json:"totalCount"`
-		Result     []struct {
-			ID         string `json:"id"`
-			Subject    string `json:"subject"`
-			TaskNumber string `json:"taskNumber"`
-			Closed     bool   `json:"closed"`
-			DueDate    string `json:"dueDate"`
-			Number     int    `json:"number"`
-			Workflow   struct {
-				ID   string `json:"id"`
-				Name string `json:"name"`
-			} `json:"workflow"`
-			WorkflowClass string `json:"workflowClass"`
-		} `json:"result"`
+		TotalCount int       `json:"totalCount"`
+		Result     []taskRaw `json:"result"`
 	}
 	if err := json.Unmarshal(body, &resp); err != nil {
 		return nil, 0, fmt.Errorf("parse posts: %w", err)
@@ -292,6 +438,13 @@ func (c *Client) ListPosts(projectID string, opts ListPostsOptions) ([]PostSumma
 			WorkflowName:  r.Workflow.Name,
 			Closed:        r.Closed,
 			DueDate:       r.DueDate,
+			Priority:      r.Priority,
+			MilestoneID:   r.Milestone.ID,
+			MilestoneName: r.Milestone.Name,
+			ParentPostID:  r.Parent.ID,
+			ParentNumber:  r.Parent.Number,
+			ParentSubject: r.Parent.Subject,
+			Users:         parseTaskUsers(r),
 		}
 	}
 	return items, resp.TotalCount, nil
@@ -309,6 +462,13 @@ type PostDetail struct {
 	Closed        bool
 	DueDate       string
 	TagIDs        []string
+	Priority      string
+	MilestoneID   string
+	MilestoneName string
+	ParentPostID  string
+	ParentNumber  int
+	ParentSubject string
+	Users         []TaskUser
 }
 
 // GetPost retrieves detail (including body) for one post by ID.
@@ -319,24 +479,7 @@ func (c *Client) GetPost(projectID, postID string) (*PostDetail, error) {
 		return nil, fmt.Errorf("get post: %w", err)
 	}
 	var resp struct {
-		Result struct {
-			Subject    string `json:"subject"`
-			TaskNumber string `json:"taskNumber"`
-			Closed     bool   `json:"closed"`
-			DueDate    string `json:"dueDate"`
-			Workflow   struct {
-				ID   string `json:"id"`
-				Name string `json:"name"`
-			} `json:"workflow"`
-			WorkflowClass string `json:"workflowClass"`
-			Tags          []struct {
-				ID string `json:"id"`
-			} `json:"tags"`
-			Body struct {
-				MimeType string `json:"mimeType"`
-				Content  string `json:"content"`
-			} `json:"body"`
-		} `json:"result"`
+		Result taskRaw `json:"result"`
 	}
 	if err := json.Unmarshal(body, &resp); err != nil {
 		return nil, fmt.Errorf("parse post: %w", err)
@@ -354,6 +497,13 @@ func (c *Client) GetPost(projectID, postID string) (*PostDetail, error) {
 		Closed:        resp.Result.Closed,
 		DueDate:       resp.Result.DueDate,
 		TagIDs:        tagIDs,
+		Priority:      resp.Result.Priority,
+		MilestoneID:   resp.Result.Milestone.ID,
+		MilestoneName: resp.Result.Milestone.Name,
+		ParentPostID:  resp.Result.Parent.ID,
+		ParentNumber:  resp.Result.Parent.Number,
+		ParentSubject: resp.Result.Parent.Subject,
+		Users:         parseTaskUsers(resp.Result),
 	}, nil
 }
 
@@ -493,6 +643,7 @@ func taskNumbers(raws []taskRaw) []string {
 // taskRaw is the raw JSON shape returned by the Dooray posts API.
 type taskRaw struct {
 	ID            string `json:"id"`
+	Number        int    `json:"number"`
 	TaskNumber    string `json:"taskNumber"`
 	Subject       string `json:"subject"`
 	WorkflowClass string `json:"workflowClass"`
@@ -510,8 +661,12 @@ type taskRaw struct {
 		ID   string `json:"id"`
 		Name string `json:"name"`
 	} `json:"milestone"`
-	ParentPostID string `json:"parentPostId"`
-	Users        struct {
+	Parent struct {
+		ID      string `json:"id"`
+		Number  int    `json:"number"`
+		Subject string `json:"subject"`
+	} `json:"parent"`
+	Users struct {
 		To []struct {
 			Type   string `json:"type"`
 			Member struct {
@@ -563,7 +718,7 @@ func parseTask(r taskRaw, projectID string) Task {
 		DueDateFlag:   r.DueDateFlag,
 		MilestoneID:   r.Milestone.ID,
 		MilestoneName: r.Milestone.Name,
-		ParentPostID:  r.ParentPostID,
+		ParentPostID:  r.Parent.ID,
 		Body:          r.Body.Content,
 	}
 
@@ -593,36 +748,10 @@ func parseTask(r taskRaw, projectID string) Task {
 		}
 	}
 
-	for _, u := range r.Users.To {
-		t.Users = append(t.Users, TaskUser{
-			Role: "to", Type: u.Type,
-			MemberID:     u.Member.OrganizationMemberID,
-			EmailAddress: u.EmailAddress,
-			WorkflowID:   u.Workflow.ID, WorkflowName: u.Workflow.Name,
-		})
-		if t.AuthorType == "" && u.Type == "member" {
-			t.AuthorType = "member"
-			t.AuthorMemberID = u.Member.OrganizationMemberID
-		}
-	}
-	for _, u := range r.Users.CC {
-		t.Users = append(t.Users, TaskUser{
-			Role: "cc", Type: u.Type,
-			MemberID:     u.Member.OrganizationMemberID,
-			EmailAddress: u.EmailAddress,
-		})
-	}
+	t.Users = parseTaskUsers(r)
 	if f := r.Users.From; f.Type != "" {
-		t.Users = append(t.Users, TaskUser{
-			Role:         "from",
-			Type:         f.Type,
-			MemberID:     f.Member.OrganizationMemberID,
-			EmailAddress: f.EmailAddress,
-		})
-		if t.AuthorType == "" {
-			t.AuthorType = f.Type
-			t.AuthorMemberID = f.Member.OrganizationMemberID
-		}
+		t.AuthorType = f.Type
+		t.AuthorMemberID = f.Member.OrganizationMemberID
 	}
 
 	for _, tag := range r.Tags {
@@ -630,4 +759,25 @@ func parseTask(r taskRaw, projectID string) Task {
 	}
 
 	return t
+}
+
+func parseTaskUsers(r taskRaw) []TaskUser {
+	var users []TaskUser
+	for _, u := range r.Users.To {
+		users = append(users, TaskUser{
+			Role: "to", Type: u.Type, MemberID: u.Member.OrganizationMemberID,
+			EmailAddress: u.EmailAddress, WorkflowID: u.Workflow.ID, WorkflowName: u.Workflow.Name,
+		})
+	}
+	for _, u := range r.Users.CC {
+		users = append(users, TaskUser{
+			Role: "cc", Type: u.Type, MemberID: u.Member.OrganizationMemberID, EmailAddress: u.EmailAddress,
+		})
+	}
+	if f := r.Users.From; f.Type != "" {
+		users = append(users, TaskUser{
+			Role: "from", Type: f.Type, MemberID: f.Member.OrganizationMemberID, EmailAddress: f.EmailAddress,
+		})
+	}
+	return users
 }
