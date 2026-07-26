@@ -35,3 +35,37 @@ func GetFileContent(client *gitlab.Client, projectPath, filePath, ref string) (*
 		Content: string(raw),
 	}, nil
 }
+
+// ListRepositoryTreeInput filters a directory listing of a project's
+// repository.
+type ListRepositoryTreeInput struct {
+	ProjectPath string
+	Path        string // subdirectory to list; empty lists the repository root
+	Ref         string // branch, tag, or commit SHA; defaults to the default branch
+	Recursive   bool
+	Page        int
+	PerPage     int
+}
+
+// ListRepositoryTree lists the files and directories at in.Path (or the
+// repository root, if empty).
+func ListRepositoryTree(client *gitlab.Client, in ListRepositoryTreeInput) ([]*gitlab.TreeNode, *gitlab.Response, error) {
+	opt := &gitlab.ListTreeOptions{
+		ListOptions: gitlab.ListOptions{Page: in.Page, PerPage: in.PerPage},
+	}
+	if in.Path != "" {
+		opt.Path = gitlab.Ptr(in.Path)
+	}
+	if in.Ref != "" {
+		opt.Ref = gitlab.Ptr(in.Ref)
+	}
+	if in.Recursive {
+		opt.Recursive = gitlab.Ptr(true)
+	}
+
+	nodes, resp, err := client.Repositories.ListTree(in.ProjectPath, opt)
+	if err != nil {
+		return nil, nil, fmt.Errorf("저장소 트리를 조회할 수 없습니다 (%s %s): %w", in.ProjectPath, in.Path, err)
+	}
+	return nodes, resp, nil
+}

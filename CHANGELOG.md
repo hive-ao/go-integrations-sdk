@@ -4,6 +4,8 @@
 
 `pkg/dooray` 업무 API에 담당자·참조자·만기일·단계·태그·우선순위를 지원하는 구조화 생성·수정 입력, 전체 업무 목록 필터, 상·하위 조회 필드와 단계 생성·목록·상세·수정 API를 추가했다. 첨부파일·템플릿·프로젝트 이동·상하위 관계 변경은 제외했다. 상세 내용은 `changelog/20260726.md` 참고.
 
+`pkg/gitlab`에 MR 담당자·리뷰어 다중 지정(`mr.go`, breaking change), 마일스톤(`milestone.go`), 전역 검색(`search.go`), 시간 추적(`time_stats.go`), 커밋 목록/비교/댓글/상태(`commit.go`), 라벨·상태·마일스톤 변경 이력(`resource_events.go`), Releases(`release.go`), 저장소 트리 조회(`file.go`)를 추가했다. xanzy/go-gitlab에는 있지만 SDK가 감싸지 않았던 기능을 위험성(삭제/강제 히스토리 변경) 기준으로 골라 사용자 승인 후 일괄 반영했다. 상세 내용은 `changelog/20260726.md` 참고.
+
 ## 2026-07-24
 
 `pkg/dooray/admin.go`에 부서(Department) Admin API 추가 — `ListDepartments`(`GET /admin/v1/departments`, 트리 순회용 `TopLevelOnly`/`ParentDepartmentID` 필터), `ListDepartmentMembers`(`GET /admin/v1/department-members`, 멤버-부서 매핑 전수 조회). `pkg/dooray/member.go`의 `Member`에도 `DepartmentID`/`DepartmentName`/`DepartmentPath`, `GroupID`/`GroupName`(모두 caller-enriched) 필드 추가. go-dooray-agent의 조직도(부서 계층) 동기화·그룹 단위 조회 기능에 필요해 신설. 상세 내용은 `changelog/20260724.md` 참고.
