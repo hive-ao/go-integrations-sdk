@@ -152,8 +152,10 @@ type CreateMergeRequestInput struct {
 	Description        string
 	SourceBranch       string
 	TargetBranch       string
-	Assignee           string
+	Assignees          []string
+	Reviewers          []string
 	Labels             []string
+	MilestoneID        int
 	RemoveSourceBranch bool
 	Squash             bool
 	Draft              bool
@@ -176,16 +178,26 @@ func CreateMergeRequest(client *gitlab.Client, in CreateMergeRequestInput) (*git
 	if in.Description != "" {
 		opt.Description = gitlab.Ptr(in.Description)
 	}
+	if in.MilestoneID > 0 {
+		opt.MilestoneID = gitlab.Ptr(in.MilestoneID)
+	}
 	if len(in.Labels) > 0 {
 		labels := gitlab.LabelOptions(in.Labels)
 		opt.Labels = &labels
 	}
-	if in.Assignee != "" {
-		userID, err := ResolveUserID(client, in.Assignee)
+	if len(in.Assignees) > 0 {
+		ids, err := resolveUserIDs(client, in.Assignees)
 		if err != nil {
 			return nil, err
 		}
-		opt.AssigneeID = gitlab.Ptr(userID)
+		opt.AssigneeIDs = &ids
+	}
+	if len(in.Reviewers) > 0 {
+		ids, err := resolveUserIDs(client, in.Reviewers)
+		if err != nil {
+			return nil, err
+		}
+		opt.ReviewerIDs = &ids
 	}
 
 	mr, _, err := client.MergeRequests.CreateMergeRequest(in.ProjectPath, opt)
@@ -202,9 +214,11 @@ type UpdateMergeRequestInput struct {
 	Title              *string
 	Description        *string
 	TargetBranch       *string
-	Assignee           *string
+	Assignees          *[]string
+	Reviewers          *[]string
 	AddLabels          []string
 	RemoveLabels       []string
+	MilestoneID        *int
 	RemoveSourceBranch *bool
 	Squash             *bool
 }
@@ -222,6 +236,9 @@ func UpdateMergeRequest(client *gitlab.Client, projectPath string, iid int, in U
 	if in.TargetBranch != nil {
 		opt.TargetBranch = gitlab.Ptr(*in.TargetBranch)
 	}
+	if in.MilestoneID != nil {
+		opt.MilestoneID = gitlab.Ptr(*in.MilestoneID)
+	}
 	if in.RemoveSourceBranch != nil {
 		opt.RemoveSourceBranch = gitlab.Ptr(*in.RemoveSourceBranch)
 	}
@@ -236,12 +253,19 @@ func UpdateMergeRequest(client *gitlab.Client, projectPath string, iid int, in U
 		labels := gitlab.LabelOptions(in.RemoveLabels)
 		opt.RemoveLabels = &labels
 	}
-	if in.Assignee != nil {
-		userID, err := ResolveUserID(client, *in.Assignee)
+	if in.Assignees != nil {
+		ids, err := resolveUserIDs(client, *in.Assignees)
 		if err != nil {
 			return nil, err
 		}
-		opt.AssigneeID = gitlab.Ptr(userID)
+		opt.AssigneeIDs = &ids
+	}
+	if in.Reviewers != nil {
+		ids, err := resolveUserIDs(client, *in.Reviewers)
+		if err != nil {
+			return nil, err
+		}
+		opt.ReviewerIDs = &ids
 	}
 
 	mr, _, err := client.MergeRequests.UpdateMergeRequest(projectPath, iid, opt)

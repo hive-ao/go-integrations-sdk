@@ -48,8 +48,8 @@ mrs, resp, err := sdkgitlab.ListMergeRequests(client, sdkgitlab.ListMergeRequest
 | `ListMergeRequests(client, in ListMergeRequestsInput) ([]*gitlab.MergeRequest, *gitlab.Response, error)` | 프로젝트 단위 MR 목록 조회. `in.UpdatedAfter`로 특정 시각 이후 갱신된 MR만 좁혀 조회 가능(폴링용) |
 | `ListGroupMergeRequests(client, in ListGroupMergeRequestsInput) ([]*gitlab.MergeRequest, *gitlab.Response, error)` | 그룹 전체(하위 프로젝트 포함) MR 목록 조회 |
 | `GetMergeRequest(client, projectPath string, iid int) (*gitlab.MergeRequest, error)` | MR 상세 조회 |
-| `CreateMergeRequest(client, in CreateMergeRequestInput) (*gitlab.MergeRequest, error)` | MR 생성 |
-| `UpdateMergeRequest(client, projectPath string, iid int, in UpdateMergeRequestInput) (*gitlab.MergeRequest, error)` | 제목/설명/대상 브랜치/담당자/라벨 등 수정 |
+| `CreateMergeRequest(client, in CreateMergeRequestInput) (*gitlab.MergeRequest, error)` | MR 생성. `Assignees`/`Reviewers []string`로 다중 담당자·리뷰어 지정 가능(2026-07-26) |
+| `UpdateMergeRequest(client, projectPath string, iid int, in UpdateMergeRequestInput) (*gitlab.MergeRequest, error)` | 제목/설명/대상 브랜치/담당자·리뷰어(다중)/라벨/마일스톤 등 수정 |
 | `CloseMergeRequest(client, projectPath string, iid int) (*gitlab.MergeRequest, error)` | MR 닫기(삭제 아님) |
 | `ReopenMergeRequest(client, projectPath string, iid int) (*gitlab.MergeRequest, error)` | 닫힌 MR을 다시 열기 |
 | `ApproveMergeRequest(client, projectPath string, iid int, sha string) (*gitlab.MergeRequestApprovals, error)` | MR 승인. `sha`는 승인 대상 커밋 고정용(선택, 빈 문자열이면 생략) |
@@ -57,6 +57,73 @@ mrs, resp, err := sdkgitlab.ListMergeRequests(client, sdkgitlab.ListMergeRequest
 | `GetMergeRequestDiffs(client, projectPath string, iid int) (*MRDiff, error)` | 변경 코드(diff) 조회 — `diff_refs` 포함, AI 코드리뷰용 |
 
 MR 삭제 엔드포인트는 감싸지 않는다 — 대부분 `CloseMergeRequest`(닫기, 다시 열 수 있음)로 충분하고, 정말 삭제가 필요하면 GitLab 웹 UI를 쓴다.
+
+### 마일스톤 (milestone.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ListMilestones(client, in ListMilestonesInput) ([]*gitlab.Milestone, *gitlab.Response, error)` | 프로젝트 마일스톤 목록 조회 |
+| `GetMilestone(client, projectPath string, milestoneID int) (*gitlab.Milestone, error)` | 마일스톤 상세 조회 |
+| `CreateMilestone(client, in CreateMilestoneInput) (*gitlab.Milestone, error)` | 마일스톤 생성 |
+| `UpdateMilestone(client, projectPath string, milestoneID int, in UpdateMilestoneInput) (*gitlab.Milestone, error)` | 제목/설명/기간 수정, `State`("close"/"activate")로 닫기·재오픈 |
+
+`DeleteMilestone`은 감싸지 않는다 — 삭제 대신 `UpdateMilestone(State: "close")`로 닫는다. 이슈/MR에 마일스톤을 연결하려면 각각 `CreateIssueInput`/`UpdateIssueInput`의 `MilestoneID`, `CreateMergeRequestInput`/`UpdateMergeRequestInput`의 `MilestoneID`를 쓴다.
+
+### 전역 검색 (search.go)
+
+| 함수 | 설명 |
+|---|---|
+| `SearchIssues(client, in SearchInput) ([]*gitlab.Issue, *gitlab.Response, error)` | 이슈 검색 |
+| `SearchMergeRequests(client, in SearchInput) ([]*gitlab.MergeRequest, *gitlab.Response, error)` | MR 검색 |
+| `SearchCommits(client, in SearchInput) ([]*gitlab.Commit, *gitlab.Response, error)` | 커밋 검색 (프로젝트/그룹 범위 필수, 전역 검색 미지원) |
+| `SearchProjects(client, in SearchInput) ([]*gitlab.Project, *gitlab.Response, error)` | 프로젝트 검색 |
+
+`SearchInput.ProjectPath`/`Group`로 검색 범위를 좁힌다. 둘 다 비어 있으면 전역 검색(`SearchCommits` 제외).
+
+### 시간 추적 (time_stats.go)
+
+| 함수 | 설명 |
+|---|---|
+| `SetTimeEstimate(client, entity TimeTrackingEntity, projectPath string, iid int, duration string) (*gitlab.TimeStats, error)` | 시간 추정치 설정(`duration`은 `"3h30m"` 같은 GitLab 형식) |
+| `ResetTimeEstimate(client, entity, projectPath, iid) (*gitlab.TimeStats, error)` | 시간 추정치 초기화 |
+| `AddSpentTime(client, entity, projectPath, iid int, duration, summary string) (*gitlab.TimeStats, error)` | 소요 시간 기록 |
+| `ResetSpentTime(client, entity, projectPath, iid) (*gitlab.TimeStats, error)` | 소요 시간 초기화 |
+| `GetTimeSpent(client, entity, projectPath, iid) (*gitlab.TimeStats, error)` | 현재 추정치/누적 소요 시간 조회 |
+
+`entity`는 `TimeTrackingIssue`/`TimeTrackingMergeRequest` — 이슈와 MR이 같은 API 형태를 쓰지만 xanzy가 서비스별로 나눠 감싸고 있어 SDK에서 하나로 통일했다.
+
+### 커밋 (commit.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ListCommits(client, in ListCommitsInput) ([]*gitlab.Commit, *gitlab.Response, error)` | 커밋 목록 조회 (`RefName`/`Path`/`Author` 필터) |
+| `GetCommit(client, projectPath, sha string) (*gitlab.Commit, error)` | 커밋 상세 조회 |
+| `CompareBranches(client, projectPath, from, to string) (*gitlab.Compare, error)` | 두 ref(브랜치/태그/SHA) 비교 — 커밋·diff 목록 반환 |
+| `GetCommitComments(client, projectPath, sha string) ([]*gitlab.CommitComment, error)` | 커밋 댓글 목록 조회 |
+| `PostCommitComment(client, projectPath, sha, body, path string, line int, lineType string) (*gitlab.CommitComment, error)` | 커밋 댓글 작성. `path`가 비어있으면 일반 댓글, 지정하면 특정 라인에 인라인 댓글 |
+| `GetCommitStatuses(client, projectPath, sha string) ([]*gitlab.CommitStatus, error)` | 커밋에 보고된 CI/외부 상태 목록 조회 |
+| `SetCommitStatus(client, projectPath, sha string, in SetCommitStatusInput) (*gitlab.CommitStatus, error)` | 커밋에 상태 보고(외부 CI/봇 연동용) |
+
+### 리소스 변경 이력 (resource_events.go, read-only)
+
+| 함수 | 설명 |
+|---|---|
+| `ListIssueLabelEvents`/`ListMergeRequestLabelEvents` | 라벨 추가/제거 이력 |
+| `ListIssueStateEvents`/`ListMergeRequestStateEvents` | 열림/닫힘(병합) 상태 변경 이력 |
+| `ListIssueMilestoneEvents`/`ListMergeRequestMilestoneEvents` | 마일스톤 지정/해제 이력 |
+
+감사(audit) 목적의 조회 전용 API — 생성/수정 엔드포인트는 없다.
+
+### Releases (release.go)
+
+| 함수 | 설명 |
+|---|---|
+| `ListReleases(client, in ListReleasesInput) ([]*gitlab.Release, *gitlab.Response, error)` | 릴리스 목록 조회 |
+| `GetRelease(client, projectPath, tagName string) (*gitlab.Release, error)` | 릴리스 상세 조회 |
+| `CreateRelease(client, in CreateReleaseInput) (*gitlab.Release, error)` | 릴리스 생성 |
+| `UpdateRelease(client, projectPath, tagName string, in UpdateReleaseInput) (*gitlab.Release, error)` | 이름/설명 수정 |
+
+**주의:** `CreateRelease`는 `TagName`이 저장소에 없으면 `Ref`(또는 기본 브랜치)를 기준으로 **태그를 자동 생성하는 부작용**이 있다(GitLab API 자체 동작). 이미 존재하는 태그를 지정해 호출하면 이 부작용이 없다. `DeleteRelease`는 감싸지 않는다.
 
 ### 댓글 (comment.go)
 
@@ -105,6 +172,7 @@ MR 삭제 엔드포인트는 감싸지 않는다 — 대부분 `CloseMergeReques
 | 함수 | 설명 |
 |---|---|
 | `GetFileContent(client, projectPath, filePath, ref string) (*FileContent, error)` | 저장소 파일 전체 내용 조회(`ref`로 브랜치·SHA 지정) |
+| `ListRepositoryTree(client, in ListRepositoryTreeInput) ([]*gitlab.TreeNode, *gitlab.Response, error)` | 디렉토리/파일 목록 조회. `Path`로 하위 디렉토리, `Recursive`로 전체 재귀 조회(2026-07-26) |
 
 ### 브랜치 (branch.go)
 
@@ -166,7 +234,7 @@ MR 삭제 엔드포인트는 감싸지 않는다 — 대부분 `CloseMergeReques
 
 ## 삭제(Delete) 기능은 제공하지 않는다
 
-이 SDK 고유 정책이다 (`../../CLAUDE.md` 참고). `DeleteComment`/`DeleteDiscussion`/`DeleteProject`/`DeleteGroup`/`DeleteIssue` 등은 감싸지 않는다 — 필요한 소비 프로젝트는 xanzy/go-gitlab을 직접 호출해 자체 구현한다.
+이 SDK 고유 정책이다 (`../../CLAUDE.md` 참고). `DeleteComment`/`DeleteDiscussion`/`DeleteProject`/`DeleteGroup`/`DeleteIssue`/`DeleteMilestone`/`DeleteRelease` 등은 감싸지 않는다 — 필요한 소비 프로젝트는 xanzy/go-gitlab을 직접 호출해 자체 구현한다.
 
 ## 의존성 경고
 

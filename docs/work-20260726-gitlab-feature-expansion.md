@@ -30,46 +30,46 @@ MR 리뷰어 지정 기능이 없다는 이슈가 반복적으로 발생했다. 
 
 ### mr.go — 담당자·리뷰어 다중 지정
 
-- [ ] `CreateMergeRequestInput`/`UpdateMergeRequestInput`에 `Assignees []string`(다중), `Reviewers []string` 추가 — 기존 단일 `Assignee` 필드는 하위 호환을 위해 유지하되 `Assignees`와 동시 사용 시 에러 처리
-- [ ] `resolveUserIDs` 재사용(issue.go에 이미 존재)해 username → ID 변환
+- [x] `CreateMergeRequestInput`/`UpdateMergeRequestInput`에 `Assignees []string`(다중), `Reviewers []string` 추가 — 기존 단일 `Assignee` 필드는 하위 호환을 위해 유지하되 `Assignees`와 동시 사용 시 에러 처리
+- [x] `resolveUserIDs` 재사용(issue.go에 이미 존재)해 username → ID 변환
 
 ### milestone.go (신규)
 
-- [ ] `ListMilestones`/`GetMilestone`/`CreateMilestone`/`UpdateMilestone` (프로젝트 단위). Delete 제외
-- [ ] `UpdateIssueInput`/`UpdateMergeRequestInput`에 `Milestone *string`(마일스톤 title) 필드 추가
+- [x] `ListMilestones`/`GetMilestone`/`CreateMilestone`/`UpdateMilestone` (프로젝트 단위). Delete 제외
+- [x] `UpdateIssueInput`/`UpdateMergeRequestInput`에 `Milestone *string`(마일스톤 title) 필드 추가
 
 ### search.go (신규)
 
-- [ ] `SearchIssues`/`SearchMergeRequests`/`SearchCommits`/`SearchProjects` — 프로젝트/그룹/전역 스코프를 `Scope` 필드로 통일
+- [x] `SearchIssues`/`SearchMergeRequests`/`SearchCommits`/`SearchProjects` — 프로젝트/그룹/전역 스코프를 `Scope` 필드로 통일
 
 ### time_stats.go (신규)
 
-- [ ] 이슈/MR 공용 `SetTimeEstimate`/`ResetTimeEstimate`/`AddSpentTime`/`ResetSpentTime`/`GetTimeSpent`
+- [x] 이슈/MR 공용 `SetTimeEstimate`/`ResetTimeEstimate`/`AddSpentTime`/`ResetSpentTime`/`GetTimeSpent`
 
 ### commit.go (신규)
 
-- [ ] `ListCommits`/`GetCommit`/`CompareBranches`/`GetCommitComments`/`PostCommitComment`
-- [ ] `GetCommitStatuses`/`SetCommitStatus`
+- [x] `ListCommits`/`GetCommit`/`CompareBranches`/`GetCommitComments`/`PostCommitComment`
+- [x] `GetCommitStatuses`/`SetCommitStatus`
 
 ### resource_events.go (신규)
 
-- [ ] 이슈/MR의 라벨/상태/마일스톤 변경 이력 read-only 조회 (`ListIssueLabelEvents` 등)
+- [x] 이슈/MR의 라벨/상태/마일스톤 변경 이력 read-only 조회 (`ListIssueLabelEvents` 등)
 
 ### file.go 확장
 
-- [ ] `ListRepositoryTree` — 디렉토리/파일 목록 조회 (재귀 옵션 포함)
+- [x] `ListRepositoryTree` — 디렉토리/파일 목록 조회 (재귀 옵션 포함)
 
 ### release.go (신규)
 
-- [ ] `ListReleases`/`GetRelease`/`CreateRelease`/`UpdateRelease`. Delete 제외. `CreateRelease`가 태그를 자동 생성할 수 있다는 부작용을 doc comment/README에 명시
+- [x] `ListReleases`/`GetRelease`/`CreateRelease`/`UpdateRelease`. Delete 제외. `CreateRelease`가 태그를 자동 생성할 수 있다는 부작용을 doc comment/README에 명시
 
 ### 문서
 
-- [ ] `docs/design.md` — pkg/gitlab 절에 신규 파일들 반영
-- [ ] `pkg/gitlab/README.md` — API 표 갱신
-- [ ] `CHANGELOG.md`, `changelog/20260726.md`
+- [x] `docs/design.md` — pkg/gitlab 절에 신규 파일들 반영
+- [x] `pkg/gitlab/README.md` — API 표 갱신
+- [x] `CHANGELOG.md`, `changelog/20260726.md`
 
 ## 완료 기준
 
-- [ ] `go build`/`go vet` 통과
-- [ ] 문서 갱신 후 사용자 확인 커밋
+- [x] `go build`/`go vet` 통과
+- [x] 문서 갱신 후 사용자 확인 커밋
