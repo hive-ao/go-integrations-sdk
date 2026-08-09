@@ -90,6 +90,16 @@ type ListGroupMergeRequestsInput struct {
 	PerPage      int
 	OrderBy      string
 	Sort         string
+	// Scope selects which merge requests to return relative to the
+	// authenticated user: "created_by_me", "assigned_to_me", or "all".
+	// GitLab defaults to "created_by_me" when empty, which excludes most
+	// of a group's merge requests — pass "all" for group-wide listing.
+	Scope string
+	// UpdatedAfter, UpdatedBefore, if non-nil, bound results to merge
+	// requests updated within this window (GitLab's updated_after/
+	// updated_before query params).
+	UpdatedAfter  *time.Time
+	UpdatedBefore *time.Time
 }
 
 // ListGroupMergeRequests lists the merge requests across every project in
@@ -127,6 +137,16 @@ func ListGroupMergeRequests(client *gitlab.Client, in ListGroupMergeRequestsInpu
 			return nil, nil, err
 		}
 		opt.AssigneeID = gitlab.AssigneeID(userID)
+	}
+
+	if in.Scope != "" {
+		opt.Scope = gitlab.Ptr(in.Scope)
+	}
+	if in.UpdatedAfter != nil {
+		opt.UpdatedAfter = in.UpdatedAfter
+	}
+	if in.UpdatedBefore != nil {
+		opt.UpdatedBefore = in.UpdatedBefore
 	}
 
 	mrs, resp, err := client.MergeRequests.ListGroupMergeRequests(in.Group, opt)
