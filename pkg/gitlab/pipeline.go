@@ -111,6 +111,15 @@ func RetryJob(client *gitlab.Client, projectPath string, jobID int) (*gitlab.Job
 	return job, nil
 }
 
+// PlayJob triggers a manual job (GitLab CI "when: manual").
+func PlayJob(client *gitlab.Client, projectPath string, jobID int) (*gitlab.Job, error) {
+	job, _, err := client.Jobs.PlayJob(projectPath, jobID, nil)
+	if err != nil {
+		return nil, fmt.Errorf("job을 실행할 수 없습니다 (%s #%d): %w", projectPath, jobID, err)
+	}
+	return job, nil
+}
+
 // RetryPipelineBuild retries every failed or canceled job of a pipeline —
 // the same action as GitLab's UI "Retry" button. Jobs that already
 // succeeded are left untouched.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-08-09
+
+`pkg/gitlab/mr.go`의 `ListGroupMergeRequestsInput`에 `Scope`/`UpdatedAfter`/`UpdatedBefore` 추가, `pkg/gitlab/pipeline.go`에 수동 잡 실행(`PlayJob`) 추가. go-devopsman이 손수 구현한 GitLab 클라이언트를 이 SDK로 전환하려다 발견한 공백을 메웠다. 상세 내용은 `changelog/20260809.md` 참고.
+
 ## 2026-07-26
 
 `pkg/dooray` 업무 API에 담당자·참조자·만기일·단계·태그·우선순위를 지원하는 구조화 생성·수정 입력, 전체 업무 목록 필터, 상·하위 조회 필드와 단계 생성·목록·상세·수정 API를 추가했다. 첨부파일·템플릿·프로젝트 이동·상하위 관계 변경은 제외했다. 상세 내용은 `changelog/20260726.md` 참고.
@@ -37,7 +41,3 @@
 ## 2026-07-10
 
 `pkg/grafana` 신규 작성. Grafana Alerting 웹훅(컨택트 포인트) 수신 페이로드 파싱(`ParseWebhook`)을 go-dooray-agent의 `internal/grafana`에서 이관했다. 저장·알림·enrich 등 agent 고유 비즈니스 로직은 이관 범위에서 제외. `go build`/`go vet`/`go test` 통과, `go.work`/`Makefile`/CI에 반영. 상세 내용은 `changelog/20260710.md` 참고.
-
-## 2026-07-09
-
-저장소 초기화, `pkg/dooray`(go-dooray-cli+agent 병합, `FetchTaskByNumber` 버그 수정 포함) 및 `pkg/gitlab`(xanzy/go-gitlab 기반, go-gitlab-cli+agent 병합) 이관 완료. 삭제 미제공 정책 도입. 버전 태그(`pkg/dooray/v0.1.0`, `pkg/gitlab/v0.1.0`) 발행, README 재작성. go-dooray-cli, go-gitlab-cli, go-dooray-agent를 SDK로 전환 및 CI 검증 완료(go-dooray-cli는 CI 신설도 포함). 이 저장소 자체의 CI도 신설. 세 소비 프로젝트 모두 실제 API 대상 읽기 전용 회귀 확인 완료. `pkg/dooray`에 Dooray 프로젝트 웹훅 등록·수신 파싱(`CreateProjectHook`/`ParseWebhook`) 신규 추가. 상세 내용은 `changelog/20260709.md` 참고.
