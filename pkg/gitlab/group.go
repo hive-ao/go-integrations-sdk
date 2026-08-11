@@ -10,16 +10,19 @@ import (
 
 // ListGroupsInput filters the groups accessible to the authenticated user.
 type ListGroupsInput struct {
-	Search  string
-	Page    int
-	PerPage int
+	Search string
+	// TopLevelOnly excludes subgroups, returning only top-level groups.
+	TopLevelOnly bool
+	Page         int
+	PerPage      int
 }
 
 // ListGroups lists the groups accessible to the authenticated user. The
 // returned *gitlab.Response carries pagination metadata.
 func ListGroups(client *gitlab.Client, in ListGroupsInput) ([]*gitlab.Group, *gitlab.Response, error) {
 	opt := &gitlab.ListGroupsOptions{
-		ListOptions: gitlab.ListOptions{Page: in.Page, PerPage: in.PerPage},
+		ListOptions:  gitlab.ListOptions{Page: in.Page, PerPage: in.PerPage},
+		TopLevelOnly: gitlab.Ptr(in.TopLevelOnly),
 	}
 	if in.Search != "" {
 		opt.Search = gitlab.Ptr(in.Search)
