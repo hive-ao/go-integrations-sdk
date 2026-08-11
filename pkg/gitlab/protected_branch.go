@@ -18,14 +18,38 @@ type ProtectedBranchInput struct {
 	AllowForcePush bool
 }
 
+// ApplyMode selects how Apply* functions treat a branch/webhook that
+// already exists on the project.
+type ApplyMode int
+
+const (
+	// ApplyModeConverge always makes the project match the desired input,
+	// updating anything that differs from it.
+	ApplyModeConverge ApplyMode = iota
+	// ApplyModeSkipExisting leaves anything that already exists untouched,
+	// only creating what's missing.
+	ApplyModeSkipExisting
+)
+
 // ApplyProtectedBranches applies branch protection rules to projectID.
-// Branches whose existing protection already matches the desired settings
-// are left untouched; changed ones are unprotected and re-protected, since
-// GitLab requires that to change access levels.
-func ApplyProtectedBranches(client *gitlab.Client, projectID int, branches []ProtectedBranchInput) error {
+//
+// mode controls how branches that are already protected are treated:
+//   - ApplyModeConverge (default): branches whose existing protection already
+//     matches the desired settings are left untouched; changed ones are
+//     unprotected and re-protected, since GitLab requires that to change
+//     access levels.
+//   - ApplyModeSkipExisting: any branch that already has protection is left
+//     untouched even if it differs from the desired settings — only branches
+//     with no existing protection are protected.
+func ApplyProtectedBranches(client *gitlab.Client, projectID int, branches []ProtectedBranchInput, mode ApplyMode) error {
 	for _, pb := range branches {
 		existing, resp, _ := client.ProtectedBranches.GetProtectedBranch(projectID, pb.Name)
-		if resp != nil && resp.StatusCode == http.StatusOK && existing != nil {
+		exists := resp != nil && resp.StatusCode == http.StatusOK && existing != nil
+
+		if exists {
+			if mode == ApplyModeSkipExisting {
+				continue
+			}
 			if protectedBranchMatches(existing, pb) {
 				continue
 			}
