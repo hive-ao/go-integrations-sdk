@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-08-12
+
+`pkg/gitlab`의 `ListGroupsInput`에 `TopLevelOnly` 필드 추가(non-breaking) — xanzy/go-gitlab의
+`ListGroupsOptions.TopLevelOnly`는 이미 있었는데 SDK 래퍼가 감싸지 않아 최상위 그룹만 골라
+조회할 방법이 없었다. go-devopsman의 GitLab 그룹 전체 개방 작업(`gitlab.groups: []` = 전체
+그룹 자동 탐색)에 필요해 추가했다. 상세 내용은 `changelog/20260812.md` 참고.
+
 ## 2026-08-11
 
 `pkg/gitlab`의 `ApplyProtectedBranches`/`ApplyWebhooks`에 `ApplyMode`(스킵/덮어쓰기) 파라미터 추가(breaking change) — 지금까지 브랜치 보호는 "다르면 무조건 덮어쓰기", webhook은 "있으면 무조건 스킵"만 하드코딩돼 있어 선택지가 없었다. go-devopsman의 GitLab 설정 표준 프로필 일괄 적용 기능에 모드 선택을 추가하려는 과정에서 발견해, go-gitlab-cli와 함께 쓰는 SDK 자체를 고쳤다. `go-gitlab-cli`는 기존 동작을 유지하도록 호출부를 갱신했다. 상세 내용은 `changelog/20260811.md` 참고.
@@ -38,10 +45,3 @@
 
 `pkg/gitlab`에 라벨(Label) 관리 추가(`label.go`) — 프로젝트/그룹 라벨의 조회/생성/수정 API를 xanzy `LabelsService`/`GroupLabelsService` 위에 구현(delete는 삭제 미제공 정책에 따라 제외). go-gitlab-cli의 `internal/cli/label/` 커맨드 요구로 신설. `pkg/github`에도 라벨 관리 추가(`label.go`) — 조회/생성/수정 API를 go-github `IssuesService`의 Label 엔드포인트 위에 구현(그룹 라벨·priority는 GitHub에 대응 개념이 없어 제외). go-github-cli 설계 과정에서 확인된 갭을 메우기 위해 `pkg/github`에 PR 변경 파일 조회(`pr_diff.go`)와 저장소 파일 조회(`file.go`)도 추가 — `pkg/gitlab`의 `mr diff`+`file get` 조합에 대응한다. `pkg/github`에 `UpdateRepo`도 추가 — GitHub API에 실제로 존재하는데 구현만 안 되어 있던 갭이었음을 확인 후 `pkg/gitlab`의 `UpdateProject`와 대칭으로 채웠다. 같은 맥락으로 `pkg/github`에 `protected_branch.go`(`ApplyProtectedBranches`)도 추가 — `pkg/gitlab`의 브랜치 보호와 대응하되 GitHub의 다른 보호 모델(PR 필수·승인 수·관리자 강제 적용 중심)에 맞게 재설계했다. `pkg/gitlab`에 웹훅 파싱(`ParseHook`)도 추가 — go-mcp-server의 `gitlab-webhook-mcp`가 xanzy를 직접 import하지 않고 SDK를 거치도록 하기 위한 보안 경계 목적(검증은 여전히 호출자 몫). 상세 내용은 `changelog/20260712.md` 참고.
 
-## 2026-07-11
-
-`pkg/gitlab`에 `BranchExists` 추가 — go-dooray-agent 커밋 카운터를 develop/main 브랜치 기준으로 좁히는 작업에서 사용. `pkg/gitlab`에 이슈(Issue) 연동 추가(`issue.go`/`issue_comment.go`) — mr.go/comment.go 패턴을 미러링해 조회/생성/수정/닫기/재오픈/댓글 API를 xanzy `IssuesService`/`NotesService` 위에 구현. `pkg/github` 신규 작성 — `google/go-github` 기반으로 저장소·이슈·PR·PR 댓글·PR 리뷰·웹훅 API를 신규 구현(향후 go-github-cli용, 이관 대상 기존 코드 없음). 상세 내용은 `changelog/20260711.md` 참고.
-
-## 2026-07-10
-
-`pkg/grafana` 신규 작성. Grafana Alerting 웹훅(컨택트 포인트) 수신 페이로드 파싱(`ParseWebhook`)을 go-dooray-agent의 `internal/grafana`에서 이관했다. 저장·알림·enrich 등 agent 고유 비즈니스 로직은 이관 범위에서 제외. `go build`/`go vet`/`go test` 통과, `go.work`/`Makefile`/CI에 반영. 상세 내용은 `changelog/20260710.md` 참고.
