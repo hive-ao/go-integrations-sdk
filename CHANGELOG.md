@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-08-11
+
+`pkg/gitlab`의 `ApplyProtectedBranches`/`ApplyWebhooks`에 `ApplyMode`(스킵/덮어쓰기) 파라미터 추가(breaking change) — 지금까지 브랜치 보호는 "다르면 무조건 덮어쓰기", webhook은 "있으면 무조건 스킵"만 하드코딩돼 있어 선택지가 없었다. go-devopsman의 GitLab 설정 표준 프로필 일괄 적용 기능에 모드 선택을 추가하려는 과정에서 발견해, go-gitlab-cli와 함께 쓰는 SDK 자체를 고쳤다. `go-gitlab-cli`는 기존 동작을 유지하도록 호출부를 갱신했다. 상세 내용은 `changelog/20260811.md` 참고.
+
 ## 2026-08-09
 
 `pkg/gitlab/mr.go`의 `ListGroupMergeRequestsInput`에 `Scope`/`UpdatedAfter`/`UpdatedBefore` 추가, `pkg/gitlab/pipeline.go`에 수동 잡 실행(`PlayJob`) 추가. go-devopsman이 손수 구현한 GitLab 클라이언트를 이 SDK로 전환하려다 발견한 공백을 메웠다. 상세 내용은 `changelog/20260809.md` 참고.
