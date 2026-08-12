@@ -17,11 +17,15 @@ const authStateCookieName = "ops_authstate"
 
 // LoginHandler starts the OIDC login flow: generates state + a PKCE
 // verifier, stashes them (plus the sanitized return path) in a signed
-// ops_authstate cookie, and redirects the browser to Google.
+// ops_authstate cookie, and redirects the browser to Google. An optional
+// login_hint query parameter is passed through to Google's account chooser
+// (a UX convenience only — it does not bypass the hd/email_verified checks
+// Exchange performs).
 func (a *Auth) LoginHandler(c *gin.Context) {
 	state := randomToken()
 	verifier := oauth2.GenerateVerifier()
 	redirect := SanitizeRedirect(c.Query("redirect"))
+	loginHint := c.Query("login_hint")
 
 	stateClaims := newAuthStateClaims(state, verifier, redirect)
 	signed, err := encodeAuthState(a.sessionSecret, stateClaims)
@@ -31,7 +35,7 @@ func (a *Auth) LoginHandler(c *gin.Context) {
 	}
 
 	a.setAuthStateCookie(c, signed)
-	c.Redirect(http.StatusFound, a.oidc.AuthURL(state, verifier))
+	c.Redirect(http.StatusFound, a.oidc.AuthURL(state, verifier, loginHint))
 }
 
 // CallbackHandler completes the OIDC flow: validates state against the

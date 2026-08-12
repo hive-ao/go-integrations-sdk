@@ -35,7 +35,7 @@ type IDClaims struct {
 // real Google-backed implementation; tests substitute a fake to avoid network
 // calls to Google's discovery endpoint.
 type exchanger interface {
-	AuthURL(state, codeVerifier string) string
+	AuthURL(state, codeVerifier, loginHint string) string
 	Exchange(ctx context.Context, code, codeVerifier string) (*IDClaims, error)
 }
 
@@ -69,12 +69,19 @@ func newOIDCClient(ctx context.Context, clientID, clientSecret, redirectURL, hos
 
 // AuthURL builds the Google authorization URL for state/PKCE verifier,
 // restricting the account chooser to hostedDomain (a UX hint only — Exchange
-// performs the actual enforcement via the hd claim).
-func (c *oidcClient) AuthURL(state, codeVerifier string) string {
-	return c.oauth2Config.AuthCodeURL(state,
+// performs the actual enforcement via the hd claim). loginHint, if non-empty,
+// pre-fills/pre-selects the given email on Google's account chooser — useful
+// when the browser has multiple Google sessions signed in. Both are UX hints
+// only; neither is a security boundary.
+func (c *oidcClient) AuthURL(state, codeVerifier, loginHint string) string {
+	opts := []oauth2.AuthCodeOption{
 		oauth2.S256ChallengeOption(codeVerifier),
 		oauth2.SetAuthURLParam("hd", c.hostedDomain),
-	)
+	}
+	if loginHint != "" {
+		opts = append(opts, oauth2.SetAuthURLParam("login_hint", loginHint))
+	}
+	return c.oauth2Config.AuthCodeURL(state, opts...)
 }
 
 // Exchange trades an authorization code for a verified IDClaims, enforcing

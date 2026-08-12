@@ -11,6 +11,10 @@
 PKCE, `hd` 검증) 공통 모듈. go-devopsman·go-dashboard가 공유해 SSO를 구성한다(ops-console
 `docs/tasks/20260812-google-oidc-sso.md` 1단계). 상세 내용은 `changelog/20260812.md` 참고.
 
+`pkg/auth`에 `login_hint` 파라미터 전달 추가(non-breaking) — 프론트 `/login` 화면의 "사내 계정"
+입력값을 Google 계정 선택 화면에 힌트로 넘겨, 브라우저에 여러 Google 세션이 있을 때 선택 화면을
+건너뛸 수 있게 한다. 3단계(프론트) 착수 전 발견해 먼저 추가했다.
+
 ## 2026-08-11
 
 `pkg/gitlab`의 `ApplyProtectedBranches`/`ApplyWebhooks`에 `ApplyMode`(스킵/덮어쓰기) 파라미터 추가(breaking change) — 지금까지 브랜치 보호는 "다르면 무조건 덮어쓰기", webhook은 "있으면 무조건 스킵"만 하드코딩돼 있어 선택지가 없었다. go-devopsman의 GitLab 설정 표준 프로필 일괄 적용 기능에 모드 선택을 추가하려는 과정에서 발견해, go-gitlab-cli와 함께 쓰는 SDK 자체를 고쳤다. `go-gitlab-cli`는 기존 동작을 유지하도록 호출부를 갱신했다. 상세 내용은 `changelog/20260811.md` 참고.
