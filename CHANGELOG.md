@@ -7,6 +7,10 @@
 조회할 방법이 없었다. go-devopsman의 GitLab 그룹 전체 개방 작업(`gitlab.groups: []` = 전체
 그룹 자동 탐색)에 필요해 추가했다. 상세 내용은 `changelog/20260812.md` 참고.
 
+`pkg/auth` 신설 — Google OIDC(frefins.com Workspace) 로그인 + 무상태 세션 쿠키(HS256 JWT,
+PKCE, `hd` 검증) 공통 모듈. go-devopsman·go-dashboard가 공유해 SSO를 구성한다(ops-console
+`docs/tasks/20260812-google-oidc-sso.md` 1단계). 상세 내용은 `changelog/20260812.md` 참고.
+
 ## 2026-08-11
 
 `pkg/gitlab`의 `ApplyProtectedBranches`/`ApplyWebhooks`에 `ApplyMode`(스킵/덮어쓰기) 파라미터 추가(breaking change) — 지금까지 브랜치 보호는 "다르면 무조건 덮어쓰기", webhook은 "있으면 무조건 스킵"만 하드코딩돼 있어 선택지가 없었다. go-devopsman의 GitLab 설정 표준 프로필 일괄 적용 기능에 모드 선택을 추가하려는 과정에서 발견해, go-gitlab-cli와 함께 쓰는 SDK 자체를 고쳤다. `go-gitlab-cli`는 기존 동작을 유지하도록 호출부를 갱신했다. 상세 내용은 `changelog/20260811.md` 참고.
