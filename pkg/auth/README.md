@@ -44,7 +44,9 @@ api.Use(a.RequireAuth) // 미인증 요청은 401 (리다이렉트 아님)
 `a.RequireAuth`가 성공하면 `*auth.SessionClaims`를 `gin.Context`에 `auth.ContextUserKey`로
 저장한다. `redirect` 쿼리 파라미터(예: `/auth/login?redirect=/deployments/42`)는
 `auth.SanitizeRedirect`로 검증되어 open redirect가 원천 차단된다 — 화이트리스트를 별도로
-관리할 필요가 없다.
+관리할 필요가 없다. `login_hint` 쿼리 파라미터(예: `/auth/login?login_hint=sk.choi@frefins.com`)는
+Google 계정 선택 화면에 그대로 전달된다 — 브라우저에 여러 Google 세션이 있을 때 선택 화면을
+건너뛰게 하는 UX 편의용이며, 보안 검증과는 무관하다(빈 값이면 생략).
 
 ## 쿠키 계약
 
