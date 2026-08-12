@@ -110,14 +110,19 @@ func (a *Auth) clearSessionCookie(c *gin.Context) {
 	c.SetCookie(SessionCookieName, "", -1, "/", a.cookieDomain, a.secure, true)
 }
 
+// setAuthStateCookie/clearAuthStateCookie always use a host-only cookie
+// (empty Domain), unlike the session cookie. ops_authstate is a short-lived,
+// per-flow value — sharing it across *.frefins.link like the session cookie
+// would let two services' concurrent login flows overwrite each other's
+// state and break the loser's callback with a state mismatch.
 func (a *Auth) setAuthStateCookie(c *gin.Context, value string) {
 	c.SetSameSite(http.SameSiteLaxMode)
-	c.SetCookie(authStateCookieName, value, int(authStateMaxAge.Seconds()), "/auth", a.cookieDomain, a.secure, true)
+	c.SetCookie(authStateCookieName, value, int(authStateMaxAge.Seconds()), "/auth", "", a.secure, true)
 }
 
 func (a *Auth) clearAuthStateCookie(c *gin.Context) {
 	c.SetSameSite(http.SameSiteLaxMode)
-	c.SetCookie(authStateCookieName, "", -1, "/auth", a.cookieDomain, a.secure, true)
+	c.SetCookie(authStateCookieName, "", -1, "/auth", "", a.secure, true)
 }
 
 // randomToken returns a URL-safe random string suitable for the OIDC state
