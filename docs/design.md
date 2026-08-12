@@ -34,6 +34,7 @@ go-integrations-sdk/
 
 | 패키지 | 역할 | 상태 |
 |---|---|---|
+| pkg/auth | Google OIDC(frefins.com Workspace) 로그인 + 무상태 세션 쿠키(HS256 JWT, PKCE, `hd` 검증). gin 핸들러/미들웨어 제공. `coreos/go-oidc/v3` + `golang.org/x/oauth2` 사용 — 다른 pkg와 달리 discovery·JWKS 검증 때문에 외부 의존성이 있다 | 신규 작성 완료 (`go build`/`go vet`/`go test` 통과). 소비자: go-devopsman, go-dashboard — SSO 설계 배경은 ops-console `docs/tasks/20260812-google-oidc-sso.md` 참고 |
 | pkg/dooray | Dooray 업무·메신저·멤버·조직·위키·어드민 API 클라이언트 + 프로젝트 웹훅(등록·수신 페이로드 파싱). 외부 의존성 없음(순수 표준 라이브러리) | 이관 완료 (`go build`/`go vet`/`go test` 통과) |
 | pkg/github | `google/go-github` 기반 GitHub API 헬퍼(저장소·저장소 수정·브랜치 보호·이슈·PR·PR 변경 파일·PR 댓글·PR 리뷰·라벨·파일 조회·웹훅·워크플로우/액션 조회) | 신규 작성 완료 (`go build`/`go vet` 통과, 테스트 파일 없음). 소비자 후보: go-github-cli(설계 문서 작성, 구현 진행 중) |
 | pkg/gitlab | `xanzy/go-gitlab` 기반 GitLab API 헬퍼(프로젝트·그룹·MR·댓글·discussion·파일·브랜치 조회/보호·웹훅 등록·웹훅 파싱·사용자·이벤트·파이프라인/job 조회) | 이관 완료 (`go build`/`go vet` 통과). 소비자 후보: go-gitlab-cli, go-dooray-hub(agent), go-mcp-server(gitlab-webhook-mcp) |
