@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-08-19
+
+`pkg/auth`의 `AuthURL()`에 `prompt=select_account` 추가(non-breaking) — go-devopsman 운영에서
+사파리·엣지로 로그인하면 콜백 이후에도 계속 `/login`으로 튕겨나오는 문제가 있었다. 이미
+frefins.com 계정으로 로그인돼 있으면 구글이 계정 선택 화면 없이 `/auth/callback`으로 곧바로
+(사용자 상호작용 없이) 리다이렉트하는데, 사파리 ITP·엣지 추적 방지가 이 왕복을 bounce
+tracking으로 분류해 콜백이 막 심어준 `ops_session` 쿠키를 지워버렸다(크롬은 이 방지 기능이
+없어 재현되지 않음). 구글 쪽에서 최소 한 번 클릭하도록 강제해 bounce 분류를 피한다. 상세 내용은
+`changelog/20260819.md` 참고.
+
 ## 2026-08-12
 
 `pkg/gitlab`의 `ListGroupsInput`에 `TopLevelOnly` 필드 추가(non-breaking) — xanzy/go-gitlab의
