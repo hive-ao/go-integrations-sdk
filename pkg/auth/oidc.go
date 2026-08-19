@@ -73,10 +73,20 @@ func newOIDCClient(ctx context.Context, clientID, clientSecret, redirectURL, hos
 // pre-fills/pre-selects the given email on Google's account chooser — useful
 // when the browser has multiple Google sessions signed in. Both are UX hints
 // only; neither is a security boundary.
+//
+// prompt=select_account forces Google to render an interactive account
+// chooser instead of silently bouncing an already-authenticated session
+// straight back to the redirect URI. Without it, Safari's ITP and Edge's
+// Tracking Prevention classify the login→Google→callback round trip as
+// bounce tracking (no user interaction on the intermediate domain) and
+// discard the ops_session cookie the callback just set — Chrome has no such
+// mitigation, so the same flow works there. Requiring one click on Google's
+// side avoids the bounce classification.
 func (c *oidcClient) AuthURL(state, codeVerifier, loginHint string) string {
 	opts := []oauth2.AuthCodeOption{
 		oauth2.S256ChallengeOption(codeVerifier),
 		oauth2.SetAuthURLParam("hd", c.hostedDomain),
+		oauth2.SetAuthURLParam("prompt", "select_account"),
 	}
 	if loginHint != "" {
 		opts = append(opts, oauth2.SetAuthURLParam("login_hint", loginHint))
