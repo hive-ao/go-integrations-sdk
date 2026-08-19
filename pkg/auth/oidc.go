@@ -76,12 +76,12 @@ func newOIDCClient(ctx context.Context, clientID, clientSecret, redirectURL, hos
 //
 // prompt=select_account forces Google to render an interactive account
 // chooser instead of silently bouncing an already-authenticated session
-// straight back to the redirect URI. Without it, Safari's ITP and Edge's
-// Tracking Prevention classify the login→Google→callback round trip as
-// bounce tracking (no user interaction on the intermediate domain) and
-// discard the ops_session cookie the callback just set — Chrome has no such
-// mitigation, so the same flow works there. Requiring one click on Google's
-// side avoids the bounce classification.
+// straight back to the redirect URI. Added while chasing a Safari/Edge
+// login-loop bug in a consumer of this package that turned out to be an
+// unrelated cookie_domain typo in that service's deployment config (see
+// go-devopsman's docs/troubleshooting.md) — this param did not fix that bug.
+// Kept anyway: forcing account selection on every login is harmless and
+// avoids silently signing in with the wrong Google session.
 func (c *oidcClient) AuthURL(state, codeVerifier, loginHint string) string {
 	opts := []oauth2.AuthCodeOption{
 		oauth2.S256ChallengeOption(codeVerifier),
