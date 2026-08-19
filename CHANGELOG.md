@@ -3,12 +3,11 @@
 ## 2026-08-19
 
 `pkg/auth`의 `AuthURL()`에 `prompt=select_account` 추가(non-breaking) — go-devopsman 운영에서
-사파리·엣지로 로그인하면 콜백 이후에도 계속 `/login`으로 튕겨나오는 문제가 있었다. 이미
-frefins.com 계정으로 로그인돼 있으면 구글이 계정 선택 화면 없이 `/auth/callback`으로 곧바로
-(사용자 상호작용 없이) 리다이렉트하는데, 사파리 ITP·엣지 추적 방지가 이 왕복을 bounce
-tracking으로 분류해 콜백이 막 심어준 `ops_session` 쿠키를 지워버렸다(크롬은 이 방지 기능이
-없어 재현되지 않음). 구글 쪽에서 최소 한 번 클릭하도록 강제해 bounce 분류를 피한다. 상세 내용은
-`changelog/20260819.md` 참고.
+사파리·엣지로 로그인하면 콜백 이후에도 계속 `/login`으로 튕겨나오는 문제 조사 중 "구글의 무상호작용
+자동 리다이렉트가 사파리·엣지의 bounce tracking 방지에 걸린다"는 가설로 추가했으나, 실제 원인은
+go-devopsman 운영 `config.yaml`의 `oidc.cookie_domain` 오타였다(이 SDK와 무관, 정정 내용은
+`changelog/20260819.md` 참고). `prompt=select_account`는 되돌리지 않고 유지한다 — 로그인마다
+계정 선택을 강제하는 것 자체는 무해하고 실익도 있다.
 
 ## 2026-08-12
 
