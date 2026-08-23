@@ -9,6 +9,10 @@
 `pkg/slack` 신설 — `slack-go/slack` v0.29.0 기반 Slack 클라이언트(채널·스레드·사용자 조회 +
 메시지 송신). Socket Mode(수신)·메시지 삭제 없음. 상세 내용은 `changelog/20260823.md` 참고.
 
+`pkg/grafana` 확장 — Prometheus 메트릭 쿼리, Alerting 규칙/컨택트 포인트/발화 알림 조회,
+Annotations, Tempo 트레이스 검색 함수 18개 추가. 전부 데이터소스 타입별 프록시 경로만
+쓴다(`/api/ds/query` 범용 실행기 금지 원칙 유지). 상세 내용은 `changelog/20260823.md` 참고.
+
 ## 2026-08-19
 
 `pkg/auth`의 `AuthURL()`에 `prompt=select_account` 추가(non-breaking) — go-devopsman 운영에서

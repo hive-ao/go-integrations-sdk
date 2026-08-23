@@ -42,7 +42,7 @@ go-integrations-sdk/
 | pkg/dooray | Dooray 업무·메신저·멤버·조직·위키·어드민 API 클라이언트 + 프로젝트 웹훅(등록·수신 페이로드 파싱). 외부 의존성 없음(순수 표준 라이브러리) | 이관 완료 (`go build`/`go vet`/`go test` 통과) |
 | pkg/github | `google/go-github` 기반 GitHub API 헬퍼(저장소·저장소 수정·브랜치 보호·이슈·PR·PR 변경 파일·PR 댓글·PR 리뷰·라벨·파일 조회·웹훅·워크플로우/액션 조회) | 신규 작성 완료 (`go build`/`go vet` 통과, 테스트 파일 없음). 소비자 후보: go-github-cli(설계 문서 작성, 구현 진행 중) |
 | pkg/gitlab | `xanzy/go-gitlab` 기반 GitLab API 헬퍼(프로젝트·그룹·MR·댓글·discussion·파일·브랜치 조회/보호·웹훅 등록·웹훅 파싱·사용자·이벤트·파이프라인/job 조회) | 이관 완료 (`go build`/`go vet` 통과). 소비자 후보: go-gitlab-cli, go-dooray-hub(agent), go-mcp-server(gitlab-webhook-mcp) |
-| pkg/grafana | Grafana Alerting 웹훅(컨택트 포인트) 수신 페이로드 파싱(`ParseWebhook`) + 조회 전용 API 클라이언트(대시보드·폴더·데이터소스·Loki 로그). 외부 의존성 없음(순수 표준 라이브러리) | 이관·신규 작성 완료 (`go build`/`go vet`/`go test` 통과). 소비자 후보: go-dooray-hub(agent), go-mcp-server(신규 grafana MCP) |
+| pkg/grafana | Grafana Alerting 웹훅(컨택트 포인트) 수신 페이로드 파싱(`ParseWebhook`) + 조회 전용 API 클라이언트(대시보드·폴더·데이터소스·Loki 로그 + Prometheus 메트릭·Alerting 조회·Annotations·Tempo 트레이스, 2026-08-23 확장). 외부 의존성 없음(순수 표준 라이브러리) | 이관·신규 작성·확장 완료 (`go build`/`go vet`/`go test` 통과). 소비자: go-grafana-cli, go-mcp-server(grafana-mcp) |
 | pkg/kafka | `twmb/franz-go`/`kadm` 기반 조회 전용 Kafka 클라이언트(클러스터·토픽·컨슈머 그룹 메타데이터 + 컨슈머 그룹 미가입 메시지 조회). 터널·프록시는 다루지 않는다 — `Config.BootstrapServers`가 이미 접속 가능한 주소라고 가정한다 | 신규 작성 완료 (`go build`/`go vet`/`go test` 통과). 소비자: go-mcp-server(신규 kafka-mcp) |
 | pkg/slack | `slack-go/slack` v0.29.0 기반 Slack 클라이언트(채널·스레드·사용자 조회 + 메시지 송신). Socket Mode(수신)·메시지 삭제 없음. slack-go 타입을 공개 API에 노출하지 않는다(v0.x라 마이너 업그레이드가 소비자까지 깨뜨릴 수 있어서) | 신규 작성 완료 (`go build`/`go vet` 통과, 테스트 파일 없음). 소비자: go-mcp-server(신규 slack-mcp) |
 

@@ -1,6 +1,6 @@
 # pkg/grafana
 
-Grafana Alerting 웹훅(컨택트 포인트) 수신 페이로드 파싱 + **조회 전용** Grafana API 클라이언트(대시보드·폴더·데이터소스·Loki 로그). 외부 의존성 없음(표준 라이브러리만 사용).
+Grafana Alerting 웹훅(컨택트 포인트) 수신 페이로드 파싱 + **조회 전용** Grafana API 클라이언트(대시보드·폴더·데이터소스·Loki 로그·Prometheus 메트릭·Alerting 조회·Annotations·Tempo 트레이스). 외부 의존성 없음(표준 라이브러리만 사용).
 
 ## 웹훅 파싱
 
@@ -51,15 +51,31 @@ for _, stream := range result.Data.Result {
 | `QueryLoki(datasourceUID, query string, ts time.Time, limit int) (*LokiQueryResult, error)` | LogQL 순간 쿼리 |
 | `ListLokiLabels(datasourceUID string) ([]string, error)` | Loki 라벨 이름 목록 |
 | `ListLokiLabelValues(datasourceUID, label string) ([]string, error)` | 특정 라벨의 값 목록 |
+| `QueryPrometheus(datasourceUID, query string, ts time.Time) (*PromQueryResult, error)` | PromQL 순간 쿼리. `Data.Result`는 `resultType`에 따라 모양이 달라 raw JSON으로 남긴다 |
+| `QueryPrometheusRange(datasourceUID, query string, start, end time.Time, step time.Duration) (*PromQueryResult, error)` | PromQL range 쿼리 |
+| `ListPrometheusMetrics(datasourceUID string) ([]string, error)` | 메트릭 이름 목록 |
+| `ListPrometheusLabels(datasourceUID string) ([]string, error)` / `ListPrometheusLabelValues(datasourceUID, label string) ([]string, error)` | 라벨 이름/값 목록 |
+| `ListPrometheusMetadata(datasourceUID, metric string) (map[string][]PromMetadata, error)` | 메트릭 타입·설명·단위. `metric` 생략 시 전체 |
+| `ListPrometheusSeries(datasourceUID string, matches []string, start, end time.Time) ([]map[string]string, error)` | PromQL 시리즈 셀렉터로 라벨셋 열거 |
+| `ListAlertRules() ([]AlertRule, error)` / `GetAlertRule(uid string) (*AlertRule, error)` | 알림 규칙 목록/단건 조회 |
+| `ListContactPoints() ([]ContactPoint, error)` | 컨택트 포인트 목록. `Settings`의 URL·토큰류 키는 마스킹(`***`)해서 반환 |
+| `GetNotificationPolicyTree() (json.RawMessage, error)` | 알림 라우팅 정책 트리(재귀 구조라 raw JSON) |
+| `ListFiringAlerts() ([]FiringAlert, error)` | 현재 발화 중인 알림 목록 |
+| `ListAnnotations(from, to time.Time, tags []string, limit int) ([]Annotation, error)` | 주석 조회 |
+| `ListAnnotationTags() ([]AnnotationTag, error)` | 주석 태그 목록 |
+| `SearchTraces(datasourceUID, traceQL string, start, end time.Time, limit int) ([]TraceSummary, error)` | TraceQL 트레이스 검색 |
+| `GetTrace(datasourceUID, traceID string) (json.RawMessage, error)` | 트레이스 단건 조회(OpenTelemetry JSON, raw) |
+| `ListTempoTagNames(datasourceUID string) ([]string, error)` | 태그 이름 목록(스코프별 결과를 평탄화) |
+| `ListTempoTagValues(datasourceUID, tag string) ([]string, error)` | 특정 태그의 값 목록 |
 
 ## 범위
 
 이 패키지가 의도적으로 제공하지 않는 것:
 
-- 대시보드/폴더/데이터소스 쓰기·삭제, alerting 규칙/라우팅 조회·변경, incident 생성, annotation 생성 — 전부 제외. 쓰기·운영 영향 기능이 필요한 소비 프로젝트는 Grafana API를 직접 호출한다
-- 범용 API 패스스루(`GET /api/*` 임의 경로 호출) — 타입별로 구체적인 조회 엔드포인트만 함수로 노출해서, 호출자가 임의 경로로 쓰기 엔드포인트를 우회 호출할 수 있는 구조 자체를 없앤다
-- Prometheus 쿼리 — 이번 범위는 Loki(로그)만
-- Loki 쿼리는 Grafana의 범용 실행기(`/api/ds/query`)가 아니라 Loki 전용 프록시 경로(`/api/datasources/proxy/uid/:uid/loki/api/v1/...`)만 호출한다. Loki의 쓰기 엔드포인트(`/loki/api/v1/push`)는 함수로 만들지 않았다
+- 대시보드/폴더/데이터소스/알림 규칙/컨택트 포인트/annotation의 생성·수정·삭제, incident 생성 — 전부 제외. 쓰기·운영 영향 기능이 필요한 소비 프로젝트는 Grafana API를 직접 호출한다
+- 범용 API 패스스루(`GET /api/*` 임의 경로 호출, `/api/ds/query` 포함) — 타입별로 구체적인 조회 엔드포인트만 함수로 노출해서, 호출자가 임의 경로로 쓰기 엔드포인트를 우회 호출할 수 있는 구조 자체를 없앤다. 이 클러스터에는 MySQL 데이터소스도 붙어 있어, 범용 실행기를 열면 그 경로로 임의 SQL을 실행할 수 있게 된다
+- Loki/Prometheus/Tempo 쿼리는 각 타입 전용 프록시 경로만 호출한다. 각각의 쓰기 엔드포인트(`/loki/api/v1/push`, Prometheus remote_write, Tempo push)는 함수로 만들지 않았다
+- Incidents, OnCall, Sift, Pyroscope — 대응 플러그인·데이터소스가 이 환경에 없어 범위에서 뺐다(2026-08-23 확인). 설치되면 별도 작업으로 추가한다
 - HTTP 서버·엔드포인트 등록 (`pkg/dooray`와 동일하게 이 SDK는 HTTP 서버를 두지 않는다)
 - Grafana 쪽 컨택트 포인트 등록 — Grafana UI 또는 provisioning으로 수동 설정하는 방식이라 등록 API 래퍼가 없다
 - 얼럿 저장, dedup, 알림 전송, 로그 enrich 등 비즈니스 로직
