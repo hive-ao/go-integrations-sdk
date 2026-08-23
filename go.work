@@ -7,4 +7,5 @@ use (
 	./pkg/gitlab
 	./pkg/grafana
 	./pkg/kafka
+	./pkg/slack
 )

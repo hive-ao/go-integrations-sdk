@@ -67,13 +67,13 @@ pkg/slack/
 
 ## 작업 순서
 
-- [ ] `pkg/slack` 모듈 생성 + `go.work`에 추가 + `slack-go/slack` v0.29.0 의존성(정확한 버전 고정)
-- [ ] `client.go` / `error.go` / `doc.go`
-- [ ] `channel.go` / `message.go` / `user.go`
-- [ ] `README.md` — 필요한 토큰·스코프, 수신 미지원 이유 명시
-- [ ] `README.md`(루트)·`docs/design.md`에 패키지 한 줄 추가
-- [ ] `make build` / `make vet` / `make test` 통과
-- [ ] 실제 봇 토큰으로 송신·조회 검증
+- [x] `pkg/slack` 모듈 생성 + `go.work`에 추가 + `slack-go/slack` v0.29.0 의존성(정확한 버전 고정)
+- [x] `client.go` / `error.go` / `doc.go`
+- [x] `channel.go` / `message.go` / `user.go`
+- [x] `README.md` — 필요한 토큰·스코프, 수신 미지원 이유 명시
+- [x] `README.md`(루트)·`docs/design.md`에 패키지 한 줄 추가
+- [x] `make build` / `make vet` / `make test` 통과
+- [ ] 실제 봇 토큰으로 송신·조회 검증 (봇 토큰이 없어 미검증 — `go-slack-cli` 단계 이후 진행)
 
 ## 주의
 
