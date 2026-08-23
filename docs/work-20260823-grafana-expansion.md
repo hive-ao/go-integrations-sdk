@@ -72,13 +72,13 @@ pkg/grafana/
 
 ## 작업 순서
 
-- [ ] `prometheus.go` — 프록시 헬퍼 + 7함수
-- [ ] `alerting.go` — 5함수
-- [ ] `annotation.go` — 2함수
-- [ ] Tempo 엔드포인트 경로 실측 후 `tempo.go` — 4함수
-- [ ] `README.md` — 추가 기능 반영. **`/api/ds/query`를 쓰지 않는 이유를 명시**
-- [ ] `make build` / `make vet` / `make test` 통과
-- [ ] 실제 Grafana로 조회 검증 (데이터소스 UID: prometheus `afj0wkvs4o4cgd`, tempo `dfm3frj5ux340b`)
+- [x] `prometheus.go` — 프록시 헬퍼 + 7함수
+- [x] `alerting.go` — 5함수
+- [x] `annotation.go` — 2함수
+- [x] Tempo 엔드포인트 경로·응답 형태를 공식 문서로 확인 후 `tempo.go` — 4함수 (실제 인스턴스 대신 그라파나 공식 문서로 검증)
+- [x] `README.md` — 추가 기능 반영. **`/api/ds/query`를 쓰지 않는 이유를 명시**
+- [x] `make build` / `make vet` / `make test` 통과
+- [ ] 실제 Grafana로 조회 검증 (데이터소스 UID: prometheus `afj0wkvs4o4cgd`, tempo `dfm3frj5ux340b`) — `grafana-cli`가 로컬에 없어 미검증. `go-grafana-cli` 확장 단계 이후 진행
 
 ## 주의
 
