@@ -21,6 +21,7 @@ _, err = client.PostReply(channelID, ts, "세부 로그: ...", true) // 코드�
 | `GetChannel(id string) (*Channel, error)` | 채널 상세 |
 | `ListChannelMembers(id string) ([]string, error)` | 멤버 ID 목록. 전체 페이지네이션 |
 | `ListMessages(channelID string, limit int) ([]Message, error)` | 채널 최근 메시지(최신순). `limit` 생략 시 20 |
+| `ListMessagesSince(channelID, oldest string) ([]Message, error)` | `oldest`(ts) 이후 메시지 전부를 오름차순으로. `oldest`가 비어 있으면 전체 히스토리(최초 폴링용). 폴링 전용 — 전체 페이지네이션 |
 | `ListThreadReplies(channelID, threadTS string) ([]Message, error)` | 스레드 답글. **첫 원소는 스레드의 부모 메시지다**(Slack API 자체의 동작) |
 | `PostMessage(channelID, text string, code bool) (string, error)` | 메시지 전송. 반환값은 메시지 timestamp(ts). `code`가 true면 코드블록으로 감싼다 |
 | `PostReply(channelID, threadTS, text string, code bool) (string, error)` | 스레드 답글 전송 |
