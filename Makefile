@@ -1,4 +1,4 @@
-PKGS    := pkg/auth pkg/dooray pkg/github pkg/gitlab pkg/grafana
+PKGS    := pkg/auth pkg/dooray pkg/github pkg/gitlab pkg/grafana pkg/kafka
 MODULES := $(PKGS)
 
 build:

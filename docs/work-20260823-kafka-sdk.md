@@ -55,14 +55,14 @@ pkg/kafka/
 
 ## 작업 순서
 
-- [ ] `pkg/kafka` 모듈 생성 + `go.work`에 `./pkg/kafka` 추가
-- [ ] kadm 타입 필드명 검증 — `go doc github.com/twmb/franz-go/pkg/kadm <Symbol>` (인자 사이 공백. 패키지 경로에 `.Symbol`을 붙이면 실패한다)
-- [ ] `client.go`/`error.go`/`doc.go`
-- [ ] `cluster.go`, `topic.go`, `group.go`
-- [ ] `message.go` — 그룹 join·오프셋 커밋 경로를 만들지 않는다
-- [ ] `README.md` + `docs/design.md`에 패키지 한 줄 추가
-- [ ] `make build` / `make vet` / `make test` 통과
-- [ ] 로컬 Docker Kafka로 실제 조회 검증
+- [x] `pkg/kafka` 모듈 생성 + `go.work`에 `./pkg/kafka` 추가
+- [x] kadm 타입 필드명 검증 — `go doc github.com/twmb/franz-go/pkg/kadm <Symbol>` (인자 사이 공백. 패키지 경로에 `.Symbol`을 붙이면 실패한다)
+- [x] `client.go`/`error.go`/`doc.go`
+- [x] `cluster.go`, `topic.go`, `group.go`
+- [x] `message.go` — 그룹 join·오프셋 커밋 경로를 만들지 않는다
+- [x] `README.md` + `docs/design.md`에 패키지 한 줄 추가
+- [x] `make build` / `make vet` / `make test` 통과
+- [ ] 로컬 Docker Kafka로 실제 조회 검증 (사용자가 로컬 접속 경로를 붙인 뒤 진행)
 
 ## 주의
 

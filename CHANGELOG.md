@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-08-23
+
+`pkg/kafka` 신설 — `twmb/franz-go`/`kadm` 기반 조회 전용 Kafka 클라이언트(클러스터·토픽·
+컨슈머 그룹 메타데이터 + 컨슈머 그룹 미가입 메시지 조회). 상세 내용은
+`changelog/20260823.md` 참고.
+
 ## 2026-08-19
 
 `pkg/auth`의 `AuthURL()`에 `prompt=select_account` 추가(non-breaking) — go-devopsman 운영에서
@@ -53,12 +59,3 @@ PKCE, `hd` 검증) 공통 모듈. go-devopsman·go-dashboard가 공유해 SSO를
 ## 2026-07-16
 
 `pkg/dooray`에 워크플로 목록 조회 기능 추가(`workflow.go`, `ListWorkflows`) — `dooray-mcp`의 `post_workflow` 툴이 필요로 하는 `workflow_id`를 조회할 방법이 SDK에 없었던 공백을 메웠다. `tag.go`의 `ListTags` 패턴을 그대로 미러링했다. `pkg/dooray/v0.3.0` 태그 발행.
-
-## 2026-07-13
-
-`pkg/gitlab`에 파이프라인/job 조회 추가(`pipeline.go`) — `ListProjectPipelines`/`GetPipeline`/`ListPipelineJobs`/`GetJob`을 xanzy `PipelinesService`/`JobsService` 위에 구현. `pkg/github`에 GitHub Actions 워크플로우 조회 추가(`workflow.go`) — `ListWorkflows`/`ListWorkflowRuns`/`GetWorkflowRun`/`ListWorkflowJobs`/`GetWorkflowJob`을 go-github `ActionsService` 위에 구현. 둘 다 조회 전용이며 트리거·재시도·취소는 제외했다. 사용자 확인 요청("파이프라인/액션 조회 기능이 있나?")으로 신설. `pkg/gitlab/mr.go`에 `ReopenMergeRequest`/`ApproveMergeRequest`/`MergeMergeRequest`, `pkg/github/pr.go`에 `ReopenPullRequest`/`MergePullRequest` 추가 — Merge 실행 제외가 삭제 정책과 무관하게 근거 없이 답습된 공백이었음을 확인하고 채웠다. `pkg/gitlab`에 CI/CD 변수 선언적 적용 추가(`variable.go`, `ApplyVariables`), `pkg/github`에 Actions Secrets 선언적 적용 추가(`secret.go`, `ApplySecrets`, `golang.org/x/crypto/nacl/box` 의존성 신규) — go-github-cli 프로젝트를 GitLab에 처음 push했을 때 CI/CD 변수 누락으로 파이프라인이 실패한 것을 계기로 신설. 상세 내용은 `changelog/20260713.md` 참고.
-
-## 2026-07-12
-
-`pkg/gitlab`에 라벨(Label) 관리 추가(`label.go`) — 프로젝트/그룹 라벨의 조회/생성/수정 API를 xanzy `LabelsService`/`GroupLabelsService` 위에 구현(delete는 삭제 미제공 정책에 따라 제외). go-gitlab-cli의 `internal/cli/label/` 커맨드 요구로 신설. `pkg/github`에도 라벨 관리 추가(`label.go`) — 조회/생성/수정 API를 go-github `IssuesService`의 Label 엔드포인트 위에 구현(그룹 라벨·priority는 GitHub에 대응 개념이 없어 제외). go-github-cli 설계 과정에서 확인된 갭을 메우기 위해 `pkg/github`에 PR 변경 파일 조회(`pr_diff.go`)와 저장소 파일 조회(`file.go`)도 추가 — `pkg/gitlab`의 `mr diff`+`file get` 조합에 대응한다. `pkg/github`에 `UpdateRepo`도 추가 — GitHub API에 실제로 존재하는데 구현만 안 되어 있던 갭이었음을 확인 후 `pkg/gitlab`의 `UpdateProject`와 대칭으로 채웠다. 같은 맥락으로 `pkg/github`에 `protected_branch.go`(`ApplyProtectedBranches`)도 추가 — `pkg/gitlab`의 브랜치 보호와 대응하되 GitHub의 다른 보호 모델(PR 필수·승인 수·관리자 강제 적용 중심)에 맞게 재설계했다. `pkg/gitlab`에 웹훅 파싱(`ParseHook`)도 추가 — go-mcp-server의 `gitlab-webhook-mcp`가 xanzy를 직접 import하지 않고 SDK를 거치도록 하기 위한 보안 경계 목적(검증은 여전히 호출자 몫). 상세 내용은 `changelog/20260712.md` 참고.
-

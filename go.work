@@ -6,4 +6,5 @@ use (
 	./pkg/github
 	./pkg/gitlab
 	./pkg/grafana
+	./pkg/kafka
 )

@@ -12,7 +12,8 @@ go-integrations-sdk/
     ├── dooray/          # Dooray API 클라이언트 (업무·메신저·멤버·조직·위키·어드민). 외부 의존성 없음
     ├── github/          # google/go-github 기반 GitHub API 헬퍼 (저장소·이슈·PR·라벨·파일·웹훅·브랜치 보호·Actions 조회·Secrets)
     ├── gitlab/          # xanzy/go-gitlab 기반 GitLab API 헬퍼 (프로젝트·그룹·MR·댓글·discussion·파일·브랜치 보호·웹훅·사용자 이벤트·CI/CD 변수)
-    └── grafana/         # Grafana Alerting 웹훅 수신 페이로드 파싱. 외부 의존성 없음
+    ├── grafana/         # Grafana Alerting 웹훅 수신 페이로드 파싱 + 조회 전용 API 클라이언트 (대시보드·폴더·데이터소스·Loki)
+    └── kafka/           # twmb/franz-go 기반 조회 전용 Kafka 클라이언트 (클러스터·토픽·컨슈머 그룹, 그룹 미가입 메시지 조회)
 ```
 
 **삭제(Delete) 기능은 제공하지 않는다** — 이 저장소 고유 지침. 자세한 내용은 `CLAUDE.md` 참고.
@@ -27,6 +28,7 @@ go get gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/dooray@latest
 go get gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/github@latest
 go get gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/gitlab@latest
 go get gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/grafana@latest
+go get gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/kafka@latest
 ```
 
 사내 GitLab(비공개 저장소)이라 아래 설정이 먼저 필요하다.
