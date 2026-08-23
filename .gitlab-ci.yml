@@ -17,4 +17,4 @@ build:
     - "$TAGS"
   script:
     - go version
-    - for m in pkg/crypto pkg/dooray pkg/github pkg/gitlab pkg/grafana; do (cd "$m" && go vet ./... && go test ./... && go build ./...) || exit 1; done
+    - for m in pkg/auth pkg/crypto pkg/dooray pkg/github pkg/gitlab pkg/grafana pkg/kafka pkg/slack; do (cd "$m" && go vet ./... && go test ./... && go build ./...) || exit 1; done
