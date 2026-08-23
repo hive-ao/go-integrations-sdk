@@ -18,6 +18,10 @@ Annotations, Tempo 트레이스 검색 함수 18개 추가. 전부 데이터소�
 참고 구현으로 삼되 레거시 dual-read·ORM 자동 적용은 가져오지 않았다. 상세 내용은
 `changelog/20260823.md` 참고.
 
+`pkg/kafka/v0.1.0`·`pkg/slack/v0.1.0`·`pkg/grafana/v0.3.0` 태그 발행. CI 빌드 매트릭스에
+빠져 있던 `pkg/auth`/`pkg/kafka`/`pkg/slack`을 보강. `pkg/slack`에 폴링용
+`ListMessagesSince` 추가(`v0.2.0`) — 상세 내용은 `changelog/20260823.md` 참고.
+
 ## 2026-08-19
 
 `pkg/auth`의 `AuthURL()`에 `prompt=select_account` 추가(non-breaking) — go-devopsman 운영에서
