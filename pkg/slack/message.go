@@ -55,6 +55,39 @@ func (c *Client) ListMessages(channelID string, limit int) ([]Message, error) {
 	return messages, nil
 }
 
+// ListMessagesSince fetches every message in a channel with a timestamp
+// strictly after oldest (Slack's conversations.history Oldest filter is
+// exclusive by default), returned oldest-first so a poller can use the last
+// element's Timestamp as its next cursor. An empty oldest fetches the
+// channel's entire history — the first poll of a new target. Fully
+// paginated.
+func (c *Client) ListMessagesSince(channelID, oldest string) ([]Message, error) {
+	var messages []Message
+	cursor := ""
+	for {
+		resp, err := c.api.GetConversationHistory(&slack.GetConversationHistoryParameters{
+			ChannelID: channelID,
+			Oldest:    oldest,
+			Cursor:    cursor,
+		})
+		if err != nil {
+			return nil, &APIError{Op: "list messages since", Err: err}
+		}
+		for _, m := range resp.Messages {
+			messages = append(messages, newMessage(m))
+		}
+		if !resp.HasMore {
+			break
+		}
+		cursor = resp.ResponseMetaData.NextCursor
+	}
+
+	for i, j := 0, len(messages)-1; i < j; i, j = i+1, j-1 {
+		messages[i], messages[j] = messages[j], messages[i]
+	}
+	return messages, nil
+}
+
 // ListThreadReplies fetches every reply in a thread. Per Slack's own API
 // behavior, the first element is the thread's parent message, not a reply
 // — callers that only want replies skip index 0. Fully paginated.
