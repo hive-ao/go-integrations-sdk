@@ -29,6 +29,7 @@ go get gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/github@latest
 go get gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/gitlab@latest
 go get gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/grafana@latest
 go get gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/kafka@latest
+go get gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/slack@latest
 ```
 
 사내 GitLab(비공개 저장소)이라 아래 설정이 먼저 필요하다.

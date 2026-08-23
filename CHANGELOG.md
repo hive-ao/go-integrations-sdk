@@ -6,6 +6,9 @@
 컨슈머 그룹 메타데이터 + 컨슈머 그룹 미가입 메시지 조회). 상세 내용은
 `changelog/20260823.md` 참고.
 
+`pkg/slack` 신설 — `slack-go/slack` v0.29.0 기반 Slack 클라이언트(채널·스레드·사용자 조회 +
+메시지 송신). Socket Mode(수신)·메시지 삭제 없음. 상세 내용은 `changelog/20260823.md` 참고.
+
 ## 2026-08-19
 
 `pkg/auth`의 `AuthURL()`에 `prompt=select_account` 추가(non-breaking) — go-devopsman 운영에서
