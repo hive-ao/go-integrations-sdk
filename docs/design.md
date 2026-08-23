@@ -14,8 +14,12 @@
 
 ```
 go-integrations-sdk/
-├── go.work                  # 이 저장소 내부 경로(pkg/dooray, pkg/github, pkg/gitlab, pkg/grafana, pkg/kafka, pkg/slack)만 참조 — 커밋 대상
+├── go.work                  # 이 저장소 내부 경로(pkg/auth, pkg/crypto, pkg/dooray, pkg/github, pkg/gitlab, pkg/grafana, pkg/kafka, pkg/slack)만 참조 — 커밋 대상
 └── pkg/
+    ├── auth/
+    │   └── go.mod           # module gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/auth
+    ├── crypto/
+    │   └── go.mod           # module gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/crypto
     ├── dooray/
     │   └── go.mod           # module gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/dooray
     ├── github/
@@ -39,6 +43,7 @@ go-integrations-sdk/
 | 패키지 | 역할 | 상태 |
 |---|---|---|
 | pkg/auth | Google OIDC(frefins.com Workspace) 로그인 + 무상태 세션 쿠키(HS256 JWT, PKCE, `hd` 검증). gin 핸들러/미들웨어 제공. `coreos/go-oidc/v3` + `golang.org/x/oauth2` 사용 — 다른 pkg와 달리 discovery·JWKS 검증 때문에 외부 의존성이 있다 | 신규 작성 완료 (`go build`/`go vet`/`go test` 통과). 소비자: go-devopsman, go-dashboard — SSO 설계 배경은 ops-console `docs/tasks/20260812-google-oidc-sso.md` 참고 |
+| pkg/crypto | Google Tink 기반 외부 연동 키(API 토큰·시크릿) 암복호화 — 결정적(AES-SIV)·무작위(AES-GCM), `v1:` 접두. keySource `local`(cleartext, 번들된 개발용 keyset)/`kms`(AWS KMS 봉투암호화 keyset을 `tink-go-awskms`로 직접 언랩) 분기. "우리 인프라" 컬럼 암호화(`go-frefins-sdk`의 `crypto`)와는 별개 — 두 패키지는 서로 의존하지 않는다 | 신규 작성 완료 (`go build`/`go vet`/`go test` 통과). 참고 구현: `frefins-spring-boot2-crypto`(Java). 실사용 소비자 미정 |
 | pkg/dooray | Dooray 업무·메신저·멤버·조직·위키·어드민 API 클라이언트 + 프로젝트 웹훅(등록·수신 페이로드 파싱). 외부 의존성 없음(순수 표준 라이브러리) | 이관 완료 (`go build`/`go vet`/`go test` 통과) |
 | pkg/github | `google/go-github` 기반 GitHub API 헬퍼(저장소·저장소 수정·브랜치 보호·이슈·PR·PR 변경 파일·PR 댓글·PR 리뷰·라벨·파일 조회·웹훅·워크플로우/액션 조회) | 신규 작성 완료 (`go build`/`go vet` 통과, 테스트 파일 없음). 소비자 후보: go-github-cli(설계 문서 작성, 구현 진행 중) |
 | pkg/gitlab | `xanzy/go-gitlab` 기반 GitLab API 헬퍼(프로젝트·그룹·MR·댓글·discussion·파일·브랜치 조회/보호·웹훅 등록·웹훅 파싱·사용자·이벤트·파이프라인/job 조회) | 이관 완료 (`go build`/`go vet` 통과). 소비자 후보: go-gitlab-cli, go-dooray-hub(agent), go-mcp-server(gitlab-webhook-mcp) |
@@ -152,10 +157,11 @@ Grafana CLI/MCP를 그대로 붙여 쓸 때의 위험성(쓰기·삭제·alertin
 - 소비 프로젝트의 committed go.mod에는 원격 태그 버전을 `require`한다.
 - 로컬 개발 중에는 `go-integrations-sdk`와 소비 프로젝트(go-dooray-cli, go-dooray-hub, go-gitlab-cli)가 같은 상위 디렉터리(`devtools/`)의 형제 폴더라는 점을 이용해 `go.work`로 로컬 경로를 오버레이한다. 이 오버레이용 `go.work`는 개인 개발 환경 전용이며 커밋하지 않는다(이 저장소 자신의 `go.work`와는 별개 — "저장소 구조" 참고).
 - private GitLab이므로 `GOPRIVATE=gitlab.frefins.link/*`가 로컬 env와 CI 변수 양쪽에 필요하다. git 인증은 로컬은 기존 HTTPS + macOS Keychain 자격증명을 그대로 사용한다(이미 push/fetch가 인증 프롬프트 없이 동작 확인, 2026-07-09) — 별도 SSH `insteadOf` 재작성은 불필요. CI는 로컬 Keychain을 쓸 수 없으므로 deploy token 기반 `insteadOf`를 사용한다.
-- 이 저장소 자신의 CI(`.gitlab-ci.yml`, 2026-07-09 신설)는 소비 프로젝트들과 달리 `before_script`(GOPRIVATE·deploy token)가 없다 — `pkg/dooray`/`pkg/grafana`는 외부 의존성이 없고 `pkg/gitlab`/`pkg/github`은 각각 공개 저장소인 `github.com/xanzy/go-gitlab`/`github.com/google/go-github`만 의존해서, 이 저장소 자체가 다른 `gitlab.frefins.link/*` private 모듈을 참조하지 않기 때문이다. CI 러너 이미지(`gitlab-runner-base`)에 `make`가 없어(최초 시도 시 `make: command not found`로 실패) `Makefile`의 `vet`/`test`/`build` 타깃과 동일한 동작을 셸 `for` 루프로 직접 실행한다(`pkg/dooray`, `pkg/github`, `pkg/gitlab`, `pkg/grafana` 순회) — `Makefile`은 로컬 개발용으로만 남아 있고 CI는 셸 루프를 쓴다.
+- 이 저장소 자신의 CI(`.gitlab-ci.yml`, 2026-07-09 신설)는 소비 프로젝트들과 달리 `before_script`(GOPRIVATE·deploy token)가 없다 — `pkg/dooray`/`pkg/grafana`는 외부 의존성이 없고 `pkg/gitlab`/`pkg/github`은 각각 공개 저장소인 `github.com/xanzy/go-gitlab`/`github.com/google/go-github`만 의존해서, 이 저장소 자체가 다른 `gitlab.frefins.link/*` private 모듈을 참조하지 않기 때문이다. CI 러너 이미지(`gitlab-runner-base`)에 `make`가 없어(최초 시도 시 `make: command not found`로 실패) `Makefile`의 `vet`/`test`/`build` 타깃과 동일한 동작을 셸 `for` 루프로 직접 실행한다(`pkg/crypto`, `pkg/dooray`, `pkg/github`, `pkg/gitlab`, `pkg/grafana` 순회) — `Makefile`은 로컬 개발용으로만 남아 있고 CI는 셸 루프를 쓴다. 🔴 이 순회 목록은 `pkg/auth`/`pkg/kafka`/`pkg/slack`을 포함하지 않는다 — 세 패키지가 각자 신설될 때 `.gitlab-ci.yml`이 갱신되지 않은 기존 공백이며(`Makefile`의 `PKGS`에는 이미 포함되어 있음), `pkg/crypto` 작업 범위 밖이라 그대로 남겨뒀다.
 
 ## 현재 구현 한계
 
+- `pkg/crypto`는 신규 작성 완료(`go build`/`go vet`/`go test` 통과), 버전 태그는 아직 찍지 않았다. 실사용 소비 프로젝트가 아직 없어 KMS 키 소스 경로(`KeySourceKMS`)는 단위 테스트로만 검증했고 실제 AWS KMS 호출로는 검증하지 않았다 — 첫 소비 프로젝트가 정해지면 그 배선에서 검증한다. 상세 계획·Java 참고 구현과의 대응관계는 `docs/work-20260823-crypto-external-keys.md` 참고.
 - `pkg/dooray`, `pkg/gitlab` 코드 이관과 `go build`/`go vet`/`go test` 검증까지 완료했다. 버전 태그는 아직 찍지 않았다.
 - `pkg/grafana`는 웹훅 파싱 + 조회 전용 API 클라이언트(대시보드/폴더/데이터소스/Loki) 작성 완료(`go build`/`go vet`/`go test` 통과), 버전 태그는 아직 찍지 않았다. go-dooray-agent가 웹훅 파싱 부분을 실제로 사용하도록 전환하는 작업은 아직 하지 않았다 — agent의 `internal/grafana/handler.go`는 여전히 자체 파싱 로직을 쓴다. 조회 전용 클라이언트는 아직 실사용 소비 프로젝트가 없다(go-mcp-server의 신규 grafana MCP가 후보).
 - `pkg/github`는 신규 작성 완료(`go build`/`go vet` 통과, 테스트 파일 없음), `pkg/github/v0.1.0` 태그 발행 완료(2026-07-12). 소비 프로젝트 go-github-cli가 설계 문서(`go-github-cli/docs/design.md`) 단계에서 구현으로 넘어가는 중이라 실사용 검증은 아직 진행 중이다 — 구현 과정에서 API 형태가 바뀔 수 있다.

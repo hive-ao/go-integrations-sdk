@@ -9,6 +9,7 @@ go-integrations-sdk/
 ├── go.work              # pkg/* 워크스페이스 정의 (커밋 대상 — 이 저장소 내부 경로만 참조)
 └── pkg/
     ├── auth/            # Google OIDC 로그인 + 무상태 세션 쿠키 (SSO). gin 핸들러/미들웨어 제공
+    ├── crypto/          # Google Tink 기반 외부 연동 키 암복호화 (결정적 AES-SIV·무작위 AES-GCM). local/kms 키 소스 분기
     ├── dooray/          # Dooray API 클라이언트 (업무·메신저·멤버·조직·위키·어드민). 외부 의존성 없음
     ├── github/          # google/go-github 기반 GitHub API 헬퍼 (저장소·이슈·PR·라벨·파일·웹훅·브랜치 보호·Actions 조회·Secrets)
     ├── gitlab/          # xanzy/go-gitlab 기반 GitLab API 헬퍼 (프로젝트·그룹·MR·댓글·discussion·파일·브랜치 보호·웹훅·사용자 이벤트·CI/CD 변수)
@@ -24,6 +25,7 @@ go-integrations-sdk/
 
 ```
 go get gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/auth@latest
+go get gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/crypto@latest
 go get gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/dooray@latest
 go get gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/github@latest
 go get gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/gitlab@latest

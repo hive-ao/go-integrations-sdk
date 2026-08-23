@@ -13,6 +13,11 @@
 Annotations, Tempo 트레이스 검색 함수 18개 추가. 전부 데이터소스 타입별 프록시 경로만
 쓴다(`/api/ds/query` 범용 실행기 금지 원칙 유지). 상세 내용은 `changelog/20260823.md` 참고.
 
+`pkg/crypto` 신설 — Google Tink 기반 외부 연동 키(API 토큰·시크릿) 암복호화. 결정적(AES-SIV)·
+무작위(AES-GCM), `v1:` 접두, `local`/`kms` 키 소스 분기. `frefins-spring-boot2-crypto`(Java)를
+참고 구현으로 삼되 레거시 dual-read·ORM 자동 적용은 가져오지 않았다. 상세 내용은
+`changelog/20260823.md` 참고.
+
 ## 2026-08-19
 
 `pkg/auth`의 `AuthURL()`에 `prompt=select_account` 추가(non-breaking) — go-devopsman 운영에서
