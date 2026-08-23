@@ -58,8 +58,7 @@ type GetConversationHistoryParameters struct {
 
 ## 검증
 
-- [ ] `go build`/`go vet`/`go test` (pkg/slack)
-- [ ] 새 태그 발행 여부는 `go-slack-cli`/`slack-poll-mcp` 구현이 끝나
-      실제로 필요해지는 시점에 판단 — 이 작업만으로 태그를 앞당겨 찍지
-      않는다(기존 `pkg/slack/v0.1.0` 소비자인 `go-slack-cli`에 영향 없는
-      추가 전용 변경이라 급하지 않음)
+- [x] `go build`/`go vet`/`go test` (pkg/slack)
+- [x] 태그 발행: `slack-poll-mcp` 구현·실 채널 검증이 끝나 `pkg/slack/v0.2.0`
+      발행 및 push 완료(2026-08-23). `go-slack-cli`는 여전히 `v0.1.0`을
+      쓰며 이 추가로 영향받지 않는다
