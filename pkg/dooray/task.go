@@ -20,9 +20,10 @@ type Post struct {
 
 // ProjectInfo holds project identifiers resolved by code.
 type ProjectInfo struct {
-	ID     string
-	WikiID string
-	Code   string
+	ID      string
+	WikiID  string
+	DriveID string
+	Code    string
 }
 
 // FindProject searches all accessible projects and returns the identifiers
@@ -45,6 +46,9 @@ func (c *Client) FindProject(code string) (*ProjectInfo, error) {
 				Wiki struct {
 					ID string `json:"id"`
 				} `json:"wiki"`
+				Drive struct {
+					ID string `json:"id"`
+				} `json:"drive"`
 			} `json:"result"`
 		}
 		if err := json.Unmarshal(body, &resp); err != nil {
@@ -52,7 +56,7 @@ func (c *Client) FindProject(code string) (*ProjectInfo, error) {
 		}
 		for _, r := range resp.Result {
 			if r.Code == code || r.ID == code {
-				return &ProjectInfo{ID: r.ID, WikiID: r.Wiki.ID, Code: r.Code}, nil
+				return &ProjectInfo{ID: r.ID, WikiID: r.Wiki.ID, DriveID: r.Drive.ID, Code: r.Code}, nil
 			}
 		}
 		if len(resp.Result) == 0 || (page+1)*size >= resp.TotalCount {

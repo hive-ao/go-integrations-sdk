@@ -1,6 +1,6 @@
 # pkg/dooray
 
-Dooray REST API 클라이언트. 업무(post/task)·업무 댓글·프로젝트·태그·위키·위키 댓글·메신저·멤버·어드민(조직 전체 조회) API를 감싼다. 외부 의존성 없음(표준 라이브러리만 사용).
+Dooray REST API 클라이언트. 업무(post/task)·업무 댓글·프로젝트·태그·위키·위키 댓글·드라이브·메신저·멤버·어드민(조직 전체 조회) API를 감싼다. 외부 의존성 없음(표준 라이브러리만 사용).
 
 ## 사용
 
@@ -14,6 +14,7 @@ posts, total, err := client.ListPosts(projectID, dooray.ListPostsOptions{})
 - `dooray.New(host, token) *Client`: 일반 API 토큰으로 인증하는 기본 클라이언트.
 - `dooray.NewAdmin(host, token) *AdminClient`: Admin API 전용 토큰으로 인증하는 별도 클라이언트. 일반 API(`GET /common/v1/members`)는 이메일 필터가 필수라 조직 전체 회원을 조회할 수 없어서, `member list`류 조회만 별도 클라이언트·별도 토큰을 쓴다.
 - `Client.SetSendPacing(batchSize, delay)`: 메신저 채널 대량 발송 시 속도 제한. 기본은 비활성화(opt-in).
+- `Client.SetFileHost(host)`: 드라이브 파일 업로드(`UploadFile`)·다운로드(`DownloadFile`)·버전갱신(`UpdateFileContent`) 3개 메서드가 쓰는 호스트를 오버라이드. `New`가 `host`에서 `https://api.` → `https://file-api.` 규칙으로 기본값을 유도하므로 표준 SaaS 도메인이면 호출할 필요 없다 — 사내 프록시 등 다른 규칙의 배포에서만 쓴다. 아래 "드라이브" 절 참고.
 
 ## API
 
@@ -108,6 +109,34 @@ Dooray REST API에는 업무 삭제 엔드포인트가 없다(완료 처리만 �
 | `CreateWikiComment(wikiID, pageID, content string) (string, error)` | 등록 |
 | `UpdateWikiComment(wikiID, pageID, commentID, content string) error` | 수정 |
 
+### 드라이브 (drive.go)
+
+Dooray 드라이브(파일 저장소) API를 감싼다. 프로젝트 응답의 `drive.id`를 `ListProjects`(`ProjectListItem.DriveID`)·`FindProject`(`ProjectInfo.DriveID`)에서도 위키ID와 같은 방식으로 조회할 수 있다.
+
+| 함수 | 설명 |
+|---|---|
+| `ListDrives(opts ListDrivesOptions) ([]Drive, int, error)` | 드라이브 목록 조회 (`ProjectID`/`Type`/`Scope`/`State` 필터) |
+| `GetDrive(driveID string) (*DriveDetail, error)` | 드라이브 상세 조회(멤버 목록 포함) |
+| `GetDriveChanges(driveID string, opts DriveChangesOptions) ([]DriveChange, error)` | 드라이브 변경사항 조회(`LatestRevision`/`FileID` 커서 기반) — 폴링 소비자를 염두에 둔 시그니처 |
+| `GetFileMeta(fileID string) (*File, error)` | file-id만으로 파일 메타 조회 — `GetWikiPage`와 같은 패턴, drive-id 불필요 |
+| `ListDriveFiles(driveID string, opts ListDriveFilesOptions) ([]File, int, error)` | 드라이브 내 파일/폴더 목록 조회 (`ParentID` 생략 시 드라이브 루트) |
+| `GetDriveFile(driveID, fileID string) (*File, error)` | 드라이브 내 파일 메타 조회 |
+| `DownloadFile(driveID, fileID string) (io.ReadCloser, error)` | 파일 원본 다운로드 — `fileHost` 사용, 호출자가 `Close()` 책임 |
+| `UploadFile(driveID, parentID, filename string, r io.Reader) (*File, error)` | 파일 1건 업로드 — `fileHost` 사용, multipart |
+| `UpdateFileContent(driveID, fileID, filename string, r io.Reader) (*FileVersion, error)` | 파일 새 버전 업로드 — `fileHost` 사용, multipart |
+| `RenameFile(driveID, fileID, name string) error` | 파일/폴더 이름 변경 — Dooray가 허용하는 유일한 메타 수정 |
+| `CreateFolder(driveID, parentFolderID, name string) (string, error)` | 폴더 생성 |
+| `CopyFile(driveID, fileID, destDriveID, destFolderID string) error` | 파일 복사(다른 드라이브로도 가능) |
+| `MoveFile(driveID, fileID, destFolderID string) error` | 파일 이동. `destFolderID="trash"`이면 휴지통 이동 — **삭제가 아니라 되돌릴 수 있는 이동**이라 정상 제공 |
+| `CreateSharedLink(driveID, fileID string, in CreateSharedLinkInput) (string, error)` | 공유링크 생성 (`Scope`/`ExpiredAt` 필수) |
+| `ListSharedLinks(driveID, fileID string, validOnly bool) ([]SharedLink, int, error)` | 공유링크 목록 조회 |
+| `GetSharedLink(driveID, fileID, linkID string) (*SharedLink, error)` | 공유링크 상세 조회 |
+| `UpdateSharedLink(driveID, fileID, linkID string, in UpdateSharedLinkInput) error` | 공유링크 수정(`Scope`/`ExpiredAt`) |
+
+파일 업로드·다운로드·버전갱신 3개만 별도 호스트(`file-api.dooray.com`, `Client.SetFileHost`)를 쓴다 — 일반 호스트로 부르면 307이 오는데, Go `http.Client`가 크로스호스트 리다이렉트에서 `Authorization` 헤더를 자동 제거하므로 자동 팔로우에 의존하면 401로 조용히 실패한다.
+
+Dooray REST API에는 휴지통 파일 영구삭제, 공유링크 삭제 엔드포인트가 있지만 이 SDK는 감싸지 않는다(아래 "삭제(Delete) 기능은 제공하지 않는다" 참고).
+
 ### 메신저 (messenger.go)
 
 | 함수 | 설명 |
@@ -164,7 +193,7 @@ case *dooray.PostCommentCreatedEvent:
 
 ## 삭제(Delete) 기능은 제공하지 않는다
 
-이 SDK 고유 정책이다 (`../../CLAUDE.md` 참고). 댓글·위키 페이지·위키 댓글 등을 삭제해야 하는 소비 프로젝트는 자체적으로 구현한다. `APIError`(`error.go`)는 노출돼 있지만 HTTP 전송 헬퍼(`get`/`post`/`do` 등)는 비공개라 `Client` 내부를 재사용할 수 없다 — 소비 프로젝트는 자신이 이미 갖고 있는 host/token으로 독립적인 HTTP 호출을 구현해야 한다.
+이 SDK 고유 정책이다 (`../../CLAUDE.md` 참고). 댓글·위키 페이지·위키 댓글·드라이브 파일 영구삭제·드라이브 공유링크 삭제 등을 삭제해야 하는 소비 프로젝트는 자체적으로 구현한다. `APIError`(`error.go`)는 노출돼 있지만 HTTP 전송 헬퍼(`get`/`post`/`do` 등)는 비공개라 `Client` 내부를 재사용할 수 없다 — 소비 프로젝트는 자신이 이미 갖고 있는 host/token으로 독립적인 HTTP 호출을 구현해야 한다.
 
 ## 에러 처리
 
