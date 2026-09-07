@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-09-08
+
+`pkg/dooray`에 드라이브(Drive) API 신설(`drive.go`) — 드라이브·파일 조회, 폴더 생성, 파일 업로드·다운로드·새 버전 업로드, 복사·이동, 공유링크 CRU(삭제 제외). 업로드·다운로드·버전갱신 3개만 별도 호스트(`fileHost`, `Client.SetFileHost`)를 쓰도록 분리했다 — Go `http.Client`가 크로스호스트 리다이렉트에서 `Authorization` 헤더를 제거하는 동작 때문에 Dooray의 307 응답을 자동 팔로우에 맡길 수 없어서다. `ProjectListItem`/`ProjectInfo`에 `DriveID` 필드도 추가(이미 오던 응답 필드를 마저 파싱). 실 토큰 라이브 검증 전 상태 — 상세 내용은 `changelog/20260908.md` 참고.
+
 ## 2026-08-23
 
 `pkg/kafka` 신설 — `twmb/franz-go`/`kadm` 기반 조회 전용 Kafka 클라이언트(클러스터·토픽·
@@ -71,7 +75,3 @@ PKCE, `hd` 검증) 공통 모듈. go-devopsman·go-dashboard가 공유해 SSO를
 ## 2026-07-19
 
 `pkg/grafana`에 조회 전용 API 클라이언트 신규 추가(`client.go`/`error.go`/`dashboard.go`/`folder.go`/`datasource.go`/`query.go`) — Grafana CLI/MCP를 그대로 쓸 때의 쓰기·삭제·alerting 관리·범용 API 패스스루 위험을 피하기 위해, 호출 가능한 범위를 대시보드/폴더/데이터소스 조회와 Loki 로그 조회로만 좁혔다. Loki 쿼리는 범용 `/api/ds/query` 대신 Loki 전용 프록시 경로만 호출해 쓰기 엔드포인트에 닿을 방법 자체를 없앴다. 외부 의존성 없이 `pkg/dooray`의 `doHTTP`/`APIError` 패턴을 재사용했다. 상세 내용은 `changelog/20260719.md` 참고.
-
-## 2026-07-16
-
-`pkg/dooray`에 워크플로 목록 조회 기능 추가(`workflow.go`, `ListWorkflows`) — `dooray-mcp`의 `post_workflow` 툴이 필요로 하는 `workflow_id`를 조회할 방법이 SDK에 없었던 공백을 메웠다. `tag.go`의 `ListTags` 패턴을 그대로 미러링했다. `pkg/dooray/v0.3.0` 태그 발행.

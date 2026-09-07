@@ -15,6 +15,7 @@ type ProjectListItem struct {
 	Scope       string
 	State       string
 	WikiID      string
+	DriveID     string
 }
 
 // ListProjectsOptions holds filters for ListProjects. Zero values are
@@ -60,6 +61,9 @@ func (c *Client) ListProjects(opts ListProjectsOptions) ([]ProjectListItem, int,
 			Wiki        struct {
 				ID string `json:"id"`
 			} `json:"wiki"`
+			Drive struct {
+				ID string `json:"id"`
+			} `json:"drive"`
 		} `json:"result"`
 	}
 	if err := json.Unmarshal(body, &resp); err != nil {
@@ -75,6 +79,7 @@ func (c *Client) ListProjects(opts ListProjectsOptions) ([]ProjectListItem, int,
 			Scope:       r.Scope,
 			State:       r.State,
 			WikiID:      r.Wiki.ID,
+			DriveID:     r.Drive.ID,
 		}
 	}
 	return items, resp.TotalCount, nil
