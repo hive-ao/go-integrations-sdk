@@ -25,7 +25,7 @@
 - [x] SDK: `pkg/dooray`에 드라이브 API 구현 — [`docs/tasks/20260908-dooray-drive-sdk.md`](../tasks/20260908-dooray-drive-sdk.md)
 - [x] SDK: 실 토큰 라이브 테스트(읽기 전용)로 오픈 이슈 대부분 확정, 발견된 버그 수정 — [`docs/tasks/20260908-dooray-drive-sdk.md`](../tasks/20260908-dooray-drive-sdk.md#라이브-테스트-결과-2026-09-08-실-dooray-토큰dev-프로젝트-대상)
 - [ ] SDK: 쓰기 엔드포인트 라이브 테스트 — **사용자가 보류 결정**(2026-09-08, 삭제 기능이 없어 테스트 데이터를 되돌릴 수 없다는 이유). 재개 시점은 사용자가 정한다
-- [ ] SDK: `pkg/dooray/vX.Y.Z` 태그(사용자 승인 후) — 쓰기 검증 완료 여부와 무관하게 별도 승인 필요
+- [x] SDK: `pkg/dooray/v0.7.0` 태그 발행(2026-09-08, 사용자 승인) — 동시에 go-dooray-cli의 `go.mod`가 `v0.3.0`에 멈춰 CI가 계속 실패 중이던 것을 발견해 `v0.7.0`으로 갱신, CI 복구 확인
 - [x] CLI(`go-dooray-cli`): `drive`/`drive file`/`drive folder`/`drive shared-link` 커맨드 추가 — [`go-dooray-cli/docs/tasks/20260908-dooray-drive-cli.md`](../../../go-dooray-cli/docs/tasks/20260908-dooray-drive-cli.md)(다른 저장소)
 - [x] MCP(`go-mcp-server`의 `dooray-mcp`): 드라이브 조회·업로드·다운로드·공유링크 툴 + 파일삭제/공유링크삭제 항상-거부 스텁 추가 — [`go-mcp-server/docs/tasks/20260908-dooray-mcp-drive.md`](../../../go-mcp-server/docs/tasks/20260908-dooray-mcp-drive.md)(다른 저장소)
 
@@ -60,7 +60,7 @@ graph LR
 
 **핵심 팩트**
 - 멀티파트 폼 필드명(`file`로 가정)은 쓰기 작업이라 아직 미검증 — 나머지(`GetDrive` 멤버 필드 철자, `revision`/`totalCount` 유무)는 읽기 전용 라이브 테스트로 확정됨.
-- 버전 태그 미발행 — CLI가 이 SDK를 받으려면 태그가 먼저 필요.
+- 버전 태그 `v0.7.0` 발행 완료(2026-09-08) — 아래 "버전 태그 발행과 CI 복구" 결과 참고.
 
 ### ✅ 결과 (SDK 라이브 테스트, 2026-09-08 추가)
 
@@ -93,7 +93,7 @@ graph LR
 - `internal/cache/cache.go`(`ProjectEntry.DriveID`, `SetProject` 시그니처), `internal/cli/cliutil/resolve.go`(`ResolveDriveID` 신설), `internal/config/config.go`(`DoorayConfig.FileHost`).
 
 **핵심 팩트**
-- SDK가 아직 버전 태그를 안 찍어 `go.mod`의 `require`는 여전히 이전 버전(v0.3.0)을 가리킨다 — 태그 발행 후 `go get`으로 갱신해야 실제로 동작한다.
+- (2026-09-08 갱신) 이 시점엔 SDK 버전 태그가 없어 `go.mod`가 v0.3.0을 가리켰지만, 이후 `v0.7.0` 태그 발행 + `go.mod` 갱신까지 끝났다 — 아래 "버전 태그 발행과 CI 복구" 결과 참고.
 
 ### ✅ 결과 (CLI 라이브 테스트, 2026-09-08 추가)
 
@@ -125,7 +125,23 @@ graph LR
 - 검증은 fake-CLI 셸 스크립트 기반 단위 테스트까지만 했다 — 실 `dooray-cli` 바이너리·실 Dooray API를 대상으로 한 종단 검증은 SDK 오픈 이슈 확정 후로 미뤘다.
 - MCP 입출력은 텍스트뿐이라 파일 내용은 양방향 모두 base64(`content_base64` 필드)로 오간다.
 
+### ✅ 결과 (버전 태그 발행·go-dooray-cli CI 복구, 2026-09-08 추가)
+
+사용자 승인 후 `pkg/dooray/v0.7.0`을 발행하고 go-dooray-cli의 `go.mod`를 갱신하려던 중, **이 드라이브 작업과 무관한 기존 문제를 발견했다**: `frefins/go-dooray-cli` 원격 `main`의 CI가 2026-08-22부터 계속 실패 중이었다 — `go.mod`가 `pkg/dooray v0.3.0`에 멈춰 있는데 코드는 이미 그 이후 버전(v0.4.0~v0.6.0)의 기능을 쓰고 있어서였다. `develop` 브랜치가 없어 이 실패가 그대로 `main`에 누적돼 있었다.
+
+**결정**
+- v0.3.0 → v0.7.0으로 한 번에 올려 그 사이 공백(v0.4.0~v0.6.0 기능)까지 함께 해소 — 단계별로 나눠 올릴 이유가 없었다(breaking change 없음, 이미 로컬에서 검증됨).
+
+**변경**
+- `go-integrations-sdk`: `pkg/dooray/v0.7.0` 태그 발행.
+- `go-dooray-cli`: `go.mod`/`go.sum` 갱신(`go get` + `go mod tidy`), 로컬 개발용 `go.work`/`go.work.sum` 제거, 커밋·push.
+
+**핵심 팩트**
+- GitLab 파이프라인(`frefins/go-dooray-cli` #6608) `success` 확인 — 최소 2026-08-22 이후 처음으로 통과한 파이프라인이다.
+- 세 저장소 모두 원격 `main`과 동기화 완료.
+
 ### 📝 Notes
 
 - 이 문서는 SDK 저장소가 소유한다 — CLI/MCP 저장소는 각자 `docs/tasks/`에 개별 작업 문서만 두고 이 문서를 다시 만들지 않는다(전역 지침 "소유 저장소를 하나 정한다").
-- 세 계층 구현 순서는 강제(SDK→CLI→MCP)이지만, **SDK 태그 발행까지 기다리지는 않았다** — 사용자가 "진행해"로 이어서 진행할 것을 확인해(2026-09-08), 로컬 `go.work` 오버레이로 CLI를 먼저 구현했고, MCP도 같은 방식으로 이어서 구현했다(go-mcp-server는 애초에 pkg/services가 한 저장소라 오버레이 자체가 불필요 — committed relative `replace`로 이미 연결돼 있음). 다만 **실 토큰/실 API 라이브 검증은 SDK 쪽 오픈 이슈가 확정된 뒤에 하기로 순서를 유지한다** — API 형태가 라이브 테스트로 바뀌면 CLI/MCP도 함께 고쳐야 할 수 있다. 세 저장소 모두 코드는 커밋했지만 버전 태그는 아직 발행하지 않았다.
+- 세 계층 구현 순서는 강제(SDK→CLI→MCP)이지만, **SDK 태그 발행까지 기다리지는 않았다** — 사용자가 "진행해"로 이어서 진행할 것을 확인해(2026-09-08), 로컬 `go.work` 오버레이로 CLI를 먼저 구현했고, MCP도 같은 방식으로 이어서 구현했다(go-mcp-server는 애초에 pkg/services가 한 저장소라 오버레이 자체가 불필요 — committed relative `replace`로 이미 연결돼 있음). 다만 **실 토큰/실 API 라이브 검증은 SDK 쪽 오픈 이슈가 확정된 뒤에 하기로 순서를 유지한다** — API 형태가 라이브 테스트로 바뀌면 CLI/MCP도 함께 고쳐야 할 수 있다.
+- go-dooray-cli의 `go.mod` SDK 버전 고정이 장기간 방치되면 CI가 조용히 계속 실패한 채로 남을 수 있다는 게 이번에 드러났다 — 이 저장소가 SDK 버전을 올릴 때마다 소비 저장소의 `go.mod`도 함께 확인하는 습관이 필요하다(일반화된 원칙으로 만들지는 별도 논의 필요).
