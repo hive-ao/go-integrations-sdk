@@ -23,7 +23,9 @@
 ### 🔥 Priority To Do
 
 - [x] SDK: `pkg/dooray`에 드라이브 API 구현 — [`docs/tasks/20260908-dooray-drive-sdk.md`](../tasks/20260908-dooray-drive-sdk.md)
-- [ ] SDK: 실 토큰 라이브 테스트로 오픈 이슈 확정, `pkg/dooray/vX.Y.Z` 태그(사용자 승인 후)
+- [x] SDK: 실 토큰 라이브 테스트(읽기 전용)로 오픈 이슈 대부분 확정, 발견된 버그 수정 — [`docs/tasks/20260908-dooray-drive-sdk.md`](../tasks/20260908-dooray-drive-sdk.md#라이브-테스트-결과-2026-09-08-실-dooray-토큰dev-프로젝트-대상)
+- [ ] SDK: 쓰기 엔드포인트 라이브 테스트 — **사용자가 보류 결정**(2026-09-08, 삭제 기능이 없어 테스트 데이터를 되돌릴 수 없다는 이유). 재개 시점은 사용자가 정한다
+- [ ] SDK: `pkg/dooray/vX.Y.Z` 태그(사용자 승인 후) — 쓰기 검증 완료 여부와 무관하게 별도 승인 필요
 - [x] CLI(`go-dooray-cli`): `drive`/`drive file`/`drive folder`/`drive shared-link` 커맨드 추가 — [`go-dooray-cli/docs/tasks/20260908-dooray-drive-cli.md`](../../../go-dooray-cli/docs/tasks/20260908-dooray-drive-cli.md)(다른 저장소)
 - [x] MCP(`go-mcp-server`의 `dooray-mcp`): 드라이브 조회·업로드·다운로드·공유링크 툴 + 파일삭제/공유링크삭제 항상-거부 스텁 추가 — [`go-mcp-server/docs/tasks/20260908-dooray-mcp-drive.md`](../../../go-mcp-server/docs/tasks/20260908-dooray-mcp-drive.md)(다른 저장소)
 
