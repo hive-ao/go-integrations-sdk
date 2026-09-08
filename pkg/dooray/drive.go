@@ -417,8 +417,15 @@ func (c *Client) GetDriveFile(driveID, fileID string) (*File, error) {
 
 // DownloadFile downloads a file's raw content. It uses the file-api host
 // (see SetFileHost) — the caller must Close() the returned ReadCloser.
+//
+// The URL path is prefixed with "/downloads" — confirmed against a live
+// Dooray tenant (2026-09-08): calling the main API host for this endpoint
+// returns a 307 whose Location is
+// https://file-api.dooray.com/downloads/drive/v1/drives/{id}/files/{id}?media=raw,
+// not the bare /drive/v1/... path the API doc's URL patterns otherwise
+// suggest. Earlier revisions of this method omitted the prefix and got 404s.
 func (c *Client) DownloadFile(driveID, fileID string) (io.ReadCloser, error) {
-	u := c.fileHost + "/drive/v1/drives/" + driveID + "/files/" + fileID + "?media=raw"
+	u := c.fileHost + "/downloads/drive/v1/drives/" + driveID + "/files/" + fileID + "?media=raw"
 	rc, err := c.getRaw(u)
 	if err != nil {
 		return nil, fmt.Errorf("download file: %w", err)
@@ -429,8 +436,12 @@ func (c *Client) DownloadFile(driveID, fileID string) (io.ReadCloser, error) {
 // UploadFile uploads a single new file into parentID (a folder ID) within
 // driveID. It uses the file-api host (see SetFileHost). Dooray accepts only
 // one file per request.
+//
+// The URL path is prefixed with "/uploads" — same live-verified redirect
+// pattern as DownloadFile's "/downloads" prefix (2026-09-08), confirmed via
+// the 307 Location the main API host returns for this endpoint.
 func (c *Client) UploadFile(driveID, parentID, filename string, r io.Reader) (*File, error) {
-	u := c.fileHost + "/drive/v1/drives/" + driveID + "/files"
+	u := c.fileHost + "/uploads/drive/v1/drives/" + driveID + "/files"
 	if parentID != "" {
 		u += "?parentId=" + parentID
 	}
@@ -457,8 +468,13 @@ type FileVersion struct {
 
 // UpdateFileContent uploads a new version of an existing file's content. It
 // uses the file-api host (see SetFileHost).
+//
+// The URL is prefixed with "/uploads" and drops the "?media=raw" query —
+// live-verified (2026-09-08): the main API host's 307 for this endpoint
+// redirects to https://file-api.dooray.com/uploads/drive/v1/drives/{id}/files/{id}
+// with no query string, unlike DownloadFile's GET which does keep media=raw.
 func (c *Client) UpdateFileContent(driveID, fileID, filename string, r io.Reader) (*FileVersion, error) {
-	u := c.fileHost + "/drive/v1/drives/" + driveID + "/files/" + fileID + "?media=raw"
+	u := c.fileHost + "/uploads/drive/v1/drives/" + driveID + "/files/" + fileID
 	body, err := c.sendMultipart(http.MethodPut, u, filename, r)
 	if err != nil {
 		return nil, fmt.Errorf("update file content: %w", err)

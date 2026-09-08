@@ -16,8 +16,8 @@
 
 ### ⚠️ 확인할 것 (Brain Dump)
 
-- **파일 업로드/다운로드/버전갱신 3개 엔드포인트만 `file-api.dooray.com`을 쓴다.** 일반 호스트로 호출하면 307이 오는데, Go `http.Client`의 리다이렉트 자동 팔로우에 맡기면 크로스호스트 리다이렉트에서 `Authorization` 헤더가 자동 제거되어 401로 깨진다 — 반드시 명시적으로 다른 호스트를 호출해야 한다. 상세: [SDK 작업 문서 "설계 결정 1"](../tasks/20260908-dooray-drive-sdk.md#설계-결정).
-- **멀티파트 폼 필드명, `GetDrive` 응답의 `organizationMemberId` 철자(문서엔 `organiationMemberId`로 `z` 누락)** 등 문서만으로 확정 못 하는 지점이 있다 — 실 토큰 라이브 테스트 전엔 추정치다. 목록: [SDK 작업 문서 "오픈 이슈"](../tasks/20260908-dooray-drive-sdk.md#오픈-이슈--라이브-테스트로-확인-전엔-확정-아님).
+- **파일 업로드/다운로드/버전갱신 3개 엔드포인트만 `file-api.dooray.com`을 쓴다 — 그리고 그 호스트의 경로엔 API 문서에 없는 `/downloads`·`/uploads` 세그먼트가 붙는다.** Go `http.Client`의 리다이렉트 자동 팔로우에 맡기면 크로스호스트 리다이렉트에서 `Authorization` 헤더가 자동 제거돼 401로 깨지는 문제 외에도, 실제 라이브 테스트로 이 세그먼트 누락이 항상 404를 내는 버그였음을 발견해 수정했다(2026-09-08). 상세: [SDK 작업 문서 "라이브 테스트 결과"](../tasks/20260908-dooray-drive-sdk.md#라이브-테스트-결과-2026-09-08-실-dooray-토큰dev-프로젝트-대상).
+- **멀티파트 폼 필드명은 여전히 미확정** — 쓰기 작업이라 라이브 테스트를 아직 안 했다. `GetDrive` 응답의 `organizationMemberId` 철자는 확인됨(정상 철자, 문서의 `organiationMemberId`가 문서 자체 오탈자). 나머지 확정 결과는 [SDK 작업 문서 "라이브 테스트 결과"](../tasks/20260908-dooray-drive-sdk.md#라이브-테스트-결과-2026-09-08-실-dooray-토큰dev-프로젝트-대상) 참고.
 - **프로젝트→드라이브ID 변환 경로가 아직 SDK에 없다.** 위키는 `--project CODE` → `WikiID` 변환이 이미 있지만(`ProjectListItem.WikiID`/`ProjectInfo.WikiID`), 드라이브ID는 Dooray 응답에 이미 오는데도 SDK가 파싱하지 않고 버리고 있었다 — CLI가 `--project` 플래그로 드라이브 커맨드를 쓰려면 이 필드부터 채워야 한다.
 
 ### 🔥 Priority To Do
@@ -57,8 +57,25 @@ graph LR
 - `project.go`/`task.go`: `DriveID` 필드 보강(이미 오던 응답 필드를 마저 파싱).
 
 **핵심 팩트**
-- 멀티파트 폼 필드명(`file`로 가정), `GetDrive` 멤버 필드 철자(`organiationMemberId` 방어적 폴백), `ListDriveFiles`/`ListSharedLinks`의 `totalCount` 형태는 실 토큰 라이브 테스트 전까지 확정 아님 — CLI/MCP 전환 전에 검증 필요(`docs/tasks/20260908-dooray-drive-sdk.md`의 "오픈 이슈").
+- 멀티파트 폼 필드명(`file`로 가정)은 쓰기 작업이라 아직 미검증 — 나머지(`GetDrive` 멤버 필드 철자, `revision`/`totalCount` 유무)는 읽기 전용 라이브 테스트로 확정됨.
 - 버전 태그 미발행 — CLI가 이 SDK를 받으려면 태그가 먼저 필요.
+
+### ✅ 결과 (SDK 라이브 테스트, 2026-09-08 추가)
+
+읽기 전용 엔드포인트를 실 Dooray 토큰(DEV 프로젝트)으로 검증했다. 상세는 [`docs/tasks/20260908-dooray-drive-sdk.md`의 "라이브 테스트 결과"](../tasks/20260908-dooray-drive-sdk.md#라이브-테스트-결과-2026-09-08-실-dooray-토큰dev-프로젝트-대상).
+
+**결정**
+- 검증 도중 `DownloadFile`/`UploadFile`/`UpdateFileContent`가 항상 404였던 버그를 발견해 즉시 수정 — `file-api.dooray.com`의 실제 경로엔 API 문서에 없던 `/downloads`·`/uploads` 세그먼트가 있었다(`api.dooray.com`이 보내는 307 `Location` 헤더로 직접 확인).
+- 쓰기 엔드포인트(업로드 등)는 실 테넌트에 데이터를 남기므로 사용자 승인 없이 실행하지 않았다.
+
+**변경**
+- `pkg/dooray/drive.go`: 위 3개 메서드의 URL에 `/downloads`·`/uploads` 프리픽스 추가.
+- `pkg/dooray/drive_test.go`: mock 경로 갱신, `UpdateFileContent` 전용 테스트 신설(이전엔 없었음).
+
+**핵심 팩트**
+- 이 버그는 문서만으로는 발견 불가능했다 — Dooray API 문서는 "파일 관련 API는 동작 과정이 다르다"며 외부 가이드만 링크했을 뿐 경로 차이는 명시하지 않았다. 실제 서버 응답(307 리다이렉트)을 확인해야만 알 수 있었다.
+- `GetDrive` 멤버 필드는 문서(`organiationMemberId`)가 오탈자였고 실제론 정상 철자 — SDK의 방어적 폴백은 무해하니 그대로 유지.
+- `ListDriveFiles`의 `totalCount`는 실제로 존재(문서 예시가 생략한 것). `GetFileMeta`의 `revision` 부재는 문서가 정확했음(실제로 없음).
 
 ### ✅ 결과 (CLI 단계, 2026-09-08)
 
@@ -68,13 +85,24 @@ graph LR
 
 **결정**
 - 이미 있는 파일을 다루는 명령(`file get/download/update/rename/copy/move`, `shared-link *`)은 `GetFileMeta(fileID)`로 driveID를 자동 조회해 `--project`조차 요구하지 않는다 — `wiki comment`와 동일 패턴. 새 파일/폴더를 만드는 명령만 `--drive-id`/`--project`를 요구한다.
-- SDK 태그 발행 전이지만 형제 디렉터리 로컬 `go.work` 오버레이(커밋 안 함)로 CLI 구현·빌드·`--help` 스모크 테스트까지 진행 — 실 토큰 호출 검증은 SDK 오픈 이슈 확정 후로 미뤘다.
+- SDK 태그 발행 전이지만 형제 디렉터리 로컬 `go.work` 오버레이(커밋 안 함)로 CLI 구현·빌드·`--help` 스모크 테스트까지 진행 — 이후 이 오버레이 상태 그대로 실 토큰 읽기 전용 라이브 테스트도 진행했다(아래 추가 결과 참고).
 
 **변경**
 - `internal/cache/cache.go`(`ProjectEntry.DriveID`, `SetProject` 시그니처), `internal/cli/cliutil/resolve.go`(`ResolveDriveID` 신설), `internal/config/config.go`(`DoorayConfig.FileHost`).
 
 **핵심 팩트**
 - SDK가 아직 버전 태그를 안 찍어 `go.mod`의 `require`는 여전히 이전 버전(v0.3.0)을 가리킨다 — 태그 발행 후 `go get`으로 갱신해야 실제로 동작한다.
+
+### ✅ 결과 (CLI 라이브 테스트, 2026-09-08 추가)
+
+로컬 오버레이 상태의 CLI 바이너리로 읽기 전용 커맨드 전부(`drive list/get/changes`, `drive file list/get/download`, `drive shared-link list`)를 실 DEV 프로젝트 드라이브 대상으로 검증했다. 상세는 [CLI 작업 문서 "라이브 테스트 결과"](../../../go-dooray-cli/docs/tasks/20260908-dooray-drive-cli.md#라이브-테스트-결과-2026-09-08-실-dooray-토큰dev-프로젝트-대상)(다른 저장소).
+
+**결정**
+- `drive file download`에서 SDK 버그(위 SDK 라이브 테스트 결과)를 실제로 재현해 발견 — 이 CLI 단계가 없었다면 그 버그를 발견할 방법이 없었다(단위 테스트의 mock 서버는 실제 file-api 호스트의 경로 규칙을 모르므로 통과했다).
+- 쓰기 커맨드는 사용자 승인 후 진행하기로 하고 이번엔 실행하지 않았다.
+
+**핵심 팩트**
+- 드라이브 커맨드 도입 이전에 캐싱된 `cache.json` 항목은 `driveId`가 없어 `--project`로 드라이브 커맨드를 쓰면 "드라이브가 없습니다" 오류가 난다 — `--refresh`로 우회. README에 안내 추가.
 - 파일 영구삭제·공유링크 삭제는 스텁도 없이 커맨드 자체가 없다.
 
 ### ✅ 결과 (MCP 단계, 2026-09-08)

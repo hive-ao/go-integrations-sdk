@@ -90,7 +90,7 @@ func TestUploadFileMultipart(t *testing.T) {
 
 	const content = "hello drive"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || r.URL.Path != "/drive/v1/drives/d1/files" {
+		if r.Method != http.MethodPost || r.URL.Path != "/uploads/drive/v1/drives/d1/files" {
 			t.Fatalf("request = %s %s", r.Method, r.URL.Path)
 		}
 		if got := r.URL.Query().Get("parentId"); got != "folder1" {
@@ -128,15 +128,56 @@ func TestUploadFileMultipart(t *testing.T) {
 	}
 }
 
+func TestUpdateFileContentMultipart(t *testing.T) {
+	t.Parallel()
+
+	const content = "new version bytes"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// No "?media=raw" query and no trailing slash quirks — matches the
+		// file-api redirect Location Dooray actually sends for this
+		// endpoint (verified against a live tenant, 2026-09-08), which
+		// differs from DownloadFile's GET (keeps ?media=raw).
+		if r.Method != http.MethodPut || r.URL.Path != "/uploads/drive/v1/drives/d1/files/f1" || r.URL.RawQuery != "" {
+			t.Fatalf("request = %s %s?%s", r.Method, r.URL.Path, r.URL.RawQuery)
+		}
+		if err := r.ParseMultipartForm(1 << 20); err != nil {
+			t.Fatalf("parse multipart form: %v", err)
+		}
+		f, _, err := r.FormFile("file")
+		if err != nil {
+			t.Fatalf("form file: %v", err)
+		}
+		defer f.Close()
+		body, err := io.ReadAll(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(body) != content {
+			t.Fatalf("body = %q, want %q", body, content)
+		}
+		_, _ = w.Write([]byte(`{"result":{"id":"f1","version":2}}`))
+	}))
+	defer server.Close()
+
+	client := New(server.URL, "token")
+	v, err := client.UpdateFileContent("d1", "f1", "hello.txt", strings.NewReader(content))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.ID != "f1" || v.Version != 2 {
+		t.Fatalf("version = %#v", v)
+	}
+}
+
 func TestDownloadFileStreamsAndPropagatesAPIError(t *testing.T) {
 	t.Parallel()
 
 	const content = "file bytes"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/drive/v1/drives/d1/files/ok":
+		case "/downloads/drive/v1/drives/d1/files/ok":
 			_, _ = w.Write([]byte(content))
-		case "/drive/v1/drives/d1/files/missing":
+		case "/downloads/drive/v1/drives/d1/files/missing":
 			w.WriteHeader(http.StatusNotFound)
 			_, _ = w.Write([]byte(`{"header":{"resultCode":-1,"resultMessage":"not found"}}`))
 		default:
