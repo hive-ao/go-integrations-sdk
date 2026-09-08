@@ -63,24 +63,37 @@ API 문서가 "파일 업로드/다운로드는 `file-api.dooray.com`에서 수�
 
 `pkg/dooray`는 표준 라이브러리만 쓴다(`docs/design.md`의 "공유 표준"). `mime/multipart`(표준 라이브러리)로 단일 파트 전송을 구현한다 — 문서가 "업로드는 1개씩 진행해야 함"이라고 명시하므로 멀티파일 업로드는 애초에 지원 범위 밖이다.
 
-## 오픈 이슈 — 라이브 테스트로 확인 전엔 확정 아님
+## 라이브 테스트 결과 (2026-09-08, 실 Dooray 토큰·DEV 프로젝트 대상)
 
-`~/.claude/guidelines/live-test.md` 절차대로, 아래는 실제 Dooray API 응답으로 검증 전까지는 "문서 기준 추정"이다.
+읽기 전용 엔드포인트를 실 토큰으로 검증했다. 쓰기 엔드포인트(업로드/이름변경/이동/복사/폴더생성/공유링크)는 아직 검증 전이다 — 사용자 승인 후 진행한다.
 
-- **멀티파트 필드 이름**: API 문서에 `multipart/form upload`라고만 적혀 있고 폼 필드명이 명시되지 않았다(3591행). 통상 `file`로 가정하고 구현한 뒤 실 토큰으로 1차 검증이 필요하다.
-- **`GetDrive`의 `Members[].organizationMemberId` 오탈자**: 응답 예시가 `"organiationMemberId"`로 되어 있다(3460행, `z` 누락 — 대소문자 차이가 아니라 철자 누락이라 `webhook.go`가 쓰는 "camelCase만 정의하고 대소문자 무시 매칭에 맡긴다" 전략이 통하지 않는다). 실제 응답이 문서의 오탈자를 그대로 따르는지, 아니면 문서만 오탈자고 실제론 정상 철자인지 확인 후 구조체 태그를 확정한다. 확인 전에는 두 철자 필드를 모두 선언해두고 정상 철자가 비어있을 때만 오탈자 철자로 폴백하는 방어적 파싱(`drive.go`의 `driveMemberRaw`)으로 개발했다.
-- **`GET /drive/v1/files/{file-id}?media=meta`(drive-id 없이 조회) 응답에 `revision` 필드가 없다**(3549행 예시엔 없고, drive-id 포함 버전인 3679행 예시엔 있음) — 문서 예시 누락인지 실제로 필드가 다른지 확인 필요.
-- **`fileHost` 기본값 유도 규칙**: `https://api.dooray.com` → `https://file-api.dooray.com` 문자열 치환이 유일한 SaaS 환경이라 가정 — 사내에 별도 프록시/게이트웨이가 있다면 `SetFileHost` 오버라이드가 필수가 된다는 점을 `pkg/dooray/README.md`에 명시한다.
-- **`ListDriveFiles`(`GET /drive/v1/drives/{id}/files`) 응답에 `totalCount`가 없다**(3643행 예시 — `header`/`result`만 있고 다른 목록 조회엔 있는 `totalCount`가 안 보인다). 문서 예시가 지면상 생략한 것인지 실제로 이 엔드포인트만 총 개수를 안 주는지 확인 필요 — 실제로 없다면 `ListDriveFiles`가 반환하는 `total`은 항상 0이다.
-- **`ListSharedLinks`(`GET .../shared-links`) 응답의 `totalCount`가 문자열로 따옴표가 붙어 있다**(`"totalCount": "1"`, 4012행) — 다른 모든 목록 조회는 숫자(`"totalCount":1`)다. `json.Number`로 파싱해 두 형태 다 받아들이게 했지만, 실제 응답이 어느 쪽인지는 라이브 테스트 전엔 모른다.
+### 🔴 발견·수정한 실제 버그: `file-api.dooray.com`의 실제 경로에 `/downloads`·`/uploads` 세그먼트가 있다
+
+API 문서(`Dooray API.md`)는 파일 업로드/다운로드가 `file-api.dooray.com`에서 처리된다고만 적었지, 그 호스트에서의 **경로가 `/drive/v1/...`와 다르다**는 사실은 어디에도 없었다. 실제로 `api.dooray.com`이 보내는 307의 `Location` 헤더를 직접 확인한 결과:
+
+- 다운로드(`GET .../files/{id}?media=raw`) → `https://file-api.dooray.com/downloads/drive/v1/drives/{id}/files/{id}?media=raw`
+- 업로드(`POST .../files?parentId=...`) → `https://file-api.dooray.com/uploads/drive/v1/drives/{id}/files?parentId=...`
+- 버전갱신(`PUT .../files/{id}?media=raw`) → `https://file-api.dooray.com/uploads/drive/v1/drives/{id}/files/{id}`(**`?media=raw` 쿼리가 빠짐** — 다운로드의 GET과 다름)
+
+즉 이전 구현(`c.fileHost + "/drive/v1/drives/..."`)은 항상 404였다 — 다운로드로 실제 재현해 확인했다(`DownloadFile` 호출 시 `404 status 404: null`). `DownloadFile`/`UploadFile`/`UpdateFileContent` 세 메서드를 `/downloads`·`/uploads` 프리픽스로 수정하고, 수정한 URL로 실제 파일(2.2MB PDF) 다운로드를 end-to-end로 재현해 성공을 확인했다. 단위 테스트(`drive_test.go`)의 mock 서버 경로도 함께 수정하고, `UpdateFileContent` 전용 테스트를 새로 추가했다(이전엔 없었음).
+
+### 확정된 나머지 오픈 이슈
+
+- **멀티파트 필드 이름**: 아직 미확정 — 업로드는 쓰기 작업이라 실행하지 않았다. 다운로드 버그와 별개로 남은 리스크.
+- **`GetDrive`의 `Members[].organizationMemberId` 철자**: 실제 응답은 **정상 철자**(`organizationMemberId`)였다 — API 문서의 `organiationMemberId`(z 누락)는 문서 자체의 오탈자였다. `driveMemberRaw`의 방어적 폴백은 그대로 둔다(무해하고, 문서가 다시 이 오탈자로 바뀌어도 안전).
+- **`GET /drive/v1/files/{file-id}?media=meta`의 `revision` 부재**: 확인됨 — 실제로 이 엔드포인트는 `revision`을 반환하지 않는다(문서 예시가 정확했다).
+- **`ListDriveFiles`의 `totalCount`**: 확인됨 — 실제로 존재한다(문서 예시가 지면상 생략한 것이었다). `meta.total`이 정상적으로 채워지는 것을 확인했다.
+- **`ListSharedLinks`의 `totalCount` 문자열 여부**: 미확인 — 대상 파일에 기존 공유링크가 없어 빈 배열만 확인했다. `json.Number` 방어적 파싱은 그대로 유지.
+- **프로젝트→드라이브ID 캐시 마이그레이션**: 코드 버그는 아니지만 실사용 중 발견 — 이 기능 이전에 캐싱된 `cache.json`의 `ProjectEntry`(예: 기존 `DEV` 항목)에는 `driveId`가 없어, `--project` 플래그로 드라이브 커맨드를 쓰면 캐시가 24시간 TTL로 만료되기 전까지 "드라이브가 없습니다" 오류가 난다. `--refresh` 플래그나 `dooray-cli cache clear`로 즉시 우회 가능 — go-dooray-cli README에 안내 추가.
 
 ## 작업 순서
 
 - [x] `client.go`: `fileHost` 필드, `SetFileHost`, `getRaw`, multipart POST/PUT 헬퍼 추가
 - [x] `project.go`/`task.go`: `DriveID` 필드 보강 (위 "부수 변경")
 - [x] `drive.go` 신설: 위 표의 타입 + 메서드 구현
-- [ ] 실 토큰으로 라이브 테스트 — 위 "오픈 이슈" 항목 확인, 구조체 태그 확정
-- [x] 가능한 범위에서 단위 테스트 (`drive_test.go` — 멤버 필드 오탈자 폴백, `totalCount` 문자열 파싱, 멀티파트 업로드 필드명/내용, 다운로드 스트리밍·에러 경로, `fileHost` 유도 규칙)
+- [x] 실 토큰으로 라이브 테스트(읽기 전용) — `/downloads`·`/uploads` 경로 버그 발견·수정, 나머지 오픈 이슈 대부분 확정 (위 "라이브 테스트 결과" 참고)
+- [ ] 실 토큰으로 쓰기 엔드포인트 라이브 테스트(업로드/이름변경/이동/복사/폴더생성/공유링크) — 사용자 승인 후 진행
+- [x] 가능한 범위에서 단위 테스트 (`drive_test.go` — 멤버 필드 오탈자 폴백, `totalCount` 문자열 파싱, 멀티파트 업로드/버전갱신 필드명·내용, 다운로드 스트리밍·에러 경로, `fileHost` 유도 규칙)
 - [x] `pkg/dooray/README.md`에 "드라이브" 절 추가 (기존 절 형식 준수)
 - [x] `docs/design.md`: "컴포넌트 역할과 현재 상태" 표 갱신 + "비자명한 설계 결정"에 `fileHost`/스트리밍 다운로드 판단 근거 추가
 - [x] `CHANGELOG.md`/`changelog/20260908.md` 작성
