@@ -25,7 +25,7 @@
 - [x] SDK: `pkg/dooray`에 드라이브 API 구현 — [`docs/tasks/20260908-dooray-drive-sdk.md`](../tasks/20260908-dooray-drive-sdk.md)
 - [x] SDK: 실 토큰 라이브 테스트(읽기 전용)로 오픈 이슈 대부분 확정, 발견된 버그 수정 — [`docs/tasks/20260908-dooray-drive-sdk.md`](../tasks/20260908-dooray-drive-sdk.md#라이브-테스트-결과-2026-09-08-실-dooray-토큰dev-프로젝트-대상)
 - [ ] SDK: 쓰기 엔드포인트 라이브 테스트 — **사용자가 보류 결정**(2026-09-08, 삭제 기능이 없어 테스트 데이터를 되돌릴 수 없다는 이유). 재개 시점은 사용자가 정한다
-- [x] SDK: `pkg/dooray/v0.7.0` 태그 발행(2026-09-08, 사용자 승인) — 동시에 go-dooray-cli의 `go.mod`가 `v0.3.0`에 멈춰 CI가 계속 실패 중이던 것을 발견해 `v0.7.0`으로 갱신, CI 복구 확인
+- [x] SDK: `pkg/dooray/v0.7.0` 태그 발행(2026-09-09, 사용자 승인) — 동시에 go-dooray-cli의 `go.mod`가 `v0.3.0`에 멈춰 CI가 계속 실패 중이던 것을 발견해 `v0.7.0`으로 갱신, CI 복구 확인
 - [x] CLI(`go-dooray-cli`): `drive`/`drive file`/`drive folder`/`drive shared-link` 커맨드 추가 — [`go-dooray-cli/docs/tasks/20260908-dooray-drive-cli.md`](../../../go-dooray-cli/docs/tasks/20260908-dooray-drive-cli.md)(다른 저장소)
 - [x] MCP(`go-mcp-server`의 `dooray-mcp`): 드라이브 조회·업로드·다운로드·공유링크 툴 + 파일삭제/공유링크삭제 항상-거부 스텁 추가 — [`go-mcp-server/docs/tasks/20260908-dooray-mcp-drive.md`](../../../go-mcp-server/docs/tasks/20260908-dooray-mcp-drive.md)(다른 저장소)
 
@@ -60,7 +60,7 @@ graph LR
 
 **핵심 팩트**
 - 멀티파트 폼 필드명(`file`로 가정)은 쓰기 작업이라 아직 미검증 — 나머지(`GetDrive` 멤버 필드 철자, `revision`/`totalCount` 유무)는 읽기 전용 라이브 테스트로 확정됨.
-- 버전 태그 `v0.7.0` 발행 완료(2026-09-08) — 아래 "버전 태그 발행과 CI 복구" 결과 참고.
+- 버전 태그 `v0.7.0` 발행 완료(2026-09-09) — 아래 "버전 태그 발행과 CI 복구" 결과 참고.
 
 ### ✅ 결과 (SDK 라이브 테스트, 2026-09-08 추가)
 
@@ -125,7 +125,7 @@ graph LR
 - 검증은 fake-CLI 셸 스크립트 기반 단위 테스트까지만 했다 — 실 `dooray-cli` 바이너리·실 Dooray API를 대상으로 한 종단 검증은 SDK 오픈 이슈 확정 후로 미뤘다.
 - MCP 입출력은 텍스트뿐이라 파일 내용은 양방향 모두 base64(`content_base64` 필드)로 오간다.
 
-### ✅ 결과 (버전 태그 발행·go-dooray-cli CI 복구, 2026-09-08 추가)
+### ✅ 결과 (버전 태그 발행·go-dooray-cli CI 복구, 2026-09-09 추가)
 
 사용자 승인 후 `pkg/dooray/v0.7.0`을 발행하고 go-dooray-cli의 `go.mod`를 갱신하려던 중, **이 드라이브 작업과 무관한 기존 문제를 발견했다**: `frefins/go-dooray-cli` 원격 `main`의 CI가 2026-08-22부터 계속 실패 중이었다 — `go.mod`가 `pkg/dooray v0.3.0`에 멈춰 있는데 코드는 이미 그 이후 버전(v0.4.0~v0.6.0)의 기능을 쓰고 있어서였다. `develop` 브랜치가 없어 이 실패가 그대로 `main`에 누적돼 있었다.
 
