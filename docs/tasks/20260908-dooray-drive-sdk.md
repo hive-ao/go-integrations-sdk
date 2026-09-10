@@ -86,7 +86,7 @@ API 문서(`Dooray API.md`)는 파일 업로드/다운로드가 `file-api.dooray
 - **`ListSharedLinks`의 `totalCount` 문자열 여부**: 미확인 — 대상 파일에 기존 공유링크가 없어 빈 배열만 확인했다. `json.Number` 방어적 파싱은 그대로 유지.
 - **프로젝트→드라이브ID 캐시 마이그레이션**: 코드 버그는 아니지만 실사용 중 발견 — 이 기능 이전에 캐싱된 `cache.json`의 `ProjectEntry`(예: 기존 `DEV` 항목)에는 `driveId`가 없어, `--project` 플래그로 드라이브 커맨드를 쓰면 캐시가 24시간 TTL로 만료되기 전까지 "드라이브가 없습니다" 오류가 난다. `--refresh` 플래그나 `dooray-cli cache clear`로 즉시 우회 가능 — go-dooray-cli README에 안내 추가.
 
-## 버전 태그 발행과 go-dooray-cli CI 복구 (2026-09-08)
+## 버전 태그 발행과 go-dooray-cli CI 복구 (2026-09-09)
 
 `pkg/dooray/v0.7.0` 태그 발행 후 go-dooray-cli의 `go.mod`를 갱신하려다, **그 저장소의 `frefins/go-dooray-cli` 원격 `main` CI가 2026-08-22부터(이 드라이브 작업과 무관하게) 계속 실패 중이었다는 사실을 발견했다.** `go.mod`가 `pkg/dooray v0.3.0`(2026-07-16)에 멈춰 있는데 코드는 이미 그 이후 버전(v0.4.0~v0.6.0의 `Milestone`/`PostUserInput`/`ParentPostID` 등)을 쓰고 있어 CI의 `go vet`이 컴파일 자체를 못 하고 있었다 — `develop` 브랜치가 없어 이 실패가 그대로 `main`에 누적된 상태였다.
 
@@ -105,4 +105,4 @@ API 문서(`Dooray API.md`)는 파일 업로드/다운로드가 `file-api.dooray
 - [x] `pkg/dooray/README.md`에 "드라이브" 절 추가 (기존 절 형식 준수)
 - [x] `docs/design.md`: "컴포넌트 역할과 현재 상태" 표 갱신 + "비자명한 설계 결정"에 `fileHost`/스트리밍 다운로드 판단 근거 추가
 - [x] `CHANGELOG.md`/`changelog/20260908.md` 작성
-- [x] 버전 태그 `pkg/dooray/v0.7.0` 발행(2026-09-08, 사용자 승인) — 동시에 go-dooray-cli의 `go.mod`가 오래전부터 `v0.3.0`에 멈춰있던 것도 함께 발견해 `v0.7.0`으로 갱신, CI 복구 확인(아래 참고)
+- [x] 버전 태그 `pkg/dooray/v0.7.0` 발행(2026-09-09, 사용자 승인) — 동시에 go-dooray-cli의 `go.mod`가 오래전부터 `v0.3.0`에 멈춰있던 것도 함께 발견해 `v0.7.0`으로 갱신, CI 복구 확인(아래 참고)

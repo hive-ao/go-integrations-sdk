@@ -1,14 +1,14 @@
 # Changelog
 
+## 2026-09-09
+
+`pkg/dooray/v0.7.0` 태그 발행(사용자 승인). go-dooray-cli의 `go.mod`를 이 버전으로 갱신하는 과정에서 그 저장소가 오래전(`v0.3.0`에 멈춘 채)부터 CI가 계속 실패 중이었다는 것을 발견해 함께 복구했다 — go-dooray-cli 쪽 상세는 그 저장소 CHANGELOG 참고.
+
 ## 2026-09-08
 
 `pkg/dooray`에 드라이브(Drive) API 신설(`drive.go`) — 드라이브·파일 조회, 폴더 생성, 파일 업로드·다운로드·새 버전 업로드, 복사·이동, 공유링크 CRU(삭제 제외). 업로드·다운로드·버전갱신 3개만 별도 호스트(`fileHost`, `Client.SetFileHost`)를 쓰도록 분리했다 — Go `http.Client`가 크로스호스트 리다이렉트에서 `Authorization` 헤더를 제거하는 동작 때문에 Dooray의 307 응답을 자동 팔로우에 맡길 수 없어서다. `ProjectListItem`/`ProjectInfo`에 `DriveID` 필드도 추가(이미 오던 응답 필드를 마저 파싱).
 
 실 토큰 라이브 테스트로 읽기 전용 엔드포인트를 검증하는 과정에서 `DownloadFile`/`UploadFile`/`UpdateFileContent`가 항상 404였던 버그(`file-api.dooray.com`의 실제 경로에 문서엔 없던 `/downloads`·`/uploads` 세그먼트가 필요했음)를 발견해 수정했다. 나머지 오픈 이슈(멤버 필드 철자, `totalCount`/`revision` 유무)도 대부분 확정됐다 — 멀티파트 업로드 필드명만 쓰기 작업이라 미검증 상태로 남았다. 상세 내용은 `changelog/20260908.md` 참고.
-
-## 2026-09-09
-
-`pkg/dooray/v0.7.0` 태그 발행(사용자 승인). go-dooray-cli의 `go.mod`를 이 버전으로 갱신하는 과정에서 그 저장소가 오래전(`v0.3.0`에 멈춘 채)부터 CI가 계속 실패 중이었다는 것을 발견해 함께 복구했다 — go-dooray-cli 쪽 상세는 그 저장소 CHANGELOG 참고.
 
 ## 2026-08-23
 
