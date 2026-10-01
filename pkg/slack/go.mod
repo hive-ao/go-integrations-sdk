@@ -1,4 +1,4 @@
-module gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/slack
+module github.com/hive-ao/go-integrations-sdk/pkg/slack
 
 go 1.25.0
 

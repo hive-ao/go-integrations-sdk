@@ -5,7 +5,7 @@
 이 패키지는 브로커 주소에 직접 접속한다 — 터널·프록시 코드는 없다. bastion 경유 등 접속 경로가 필요하면 호출자가 미리 뚫어 `Config.BootstrapServers`에 접속 가능한 주소를 넘긴다.
 
 ```go
-import "gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/kafka"
+import "github.com/hive-ao/go-integrations-sdk/pkg/kafka"
 
 client, err := kafka.NewClient(kafka.Config{
     BootstrapServers: []string{"localhost:9092"},
