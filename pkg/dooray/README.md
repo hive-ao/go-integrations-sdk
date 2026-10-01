@@ -5,7 +5,7 @@ Dooray REST API 클라이언트. 업무(post/task)·업무 댓글·프로젝트�
 ## 사용
 
 ```go
-import "gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/dooray"
+import "github.com/hive-ao/go-integrations-sdk/pkg/dooray"
 
 client := dooray.New(host, token)
 posts, total, err := client.ListPosts(projectID, dooray.ListPostsOptions{})
