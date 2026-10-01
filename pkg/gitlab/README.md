@@ -6,7 +6,7 @@
 
 ```go
 import "github.com/xanzy/go-gitlab"
-import sdkgitlab "gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/gitlab"
+import sdkgitlab "github.com/hive-ao/go-integrations-sdk/pkg/gitlab"
 
 client, err := sdkgitlab.NewClient(host, token, 30) // *gitlab.Client
 mrs, resp, err := sdkgitlab.ListMergeRequests(client, sdkgitlab.ListMergeRequestsInput{ProjectPath: "group/project"})

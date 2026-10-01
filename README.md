@@ -24,23 +24,23 @@ go-integrations-sdk/
 ## 설치
 
 ```
-go get gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/auth@latest
-go get gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/crypto@latest
-go get gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/dooray@latest
-go get gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/github@latest
-go get gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/gitlab@latest
-go get gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/grafana@latest
-go get gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/kafka@latest
-go get gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/slack@latest
+go get github.com/hive-ao/go-integrations-sdk/pkg/auth@latest
+go get github.com/hive-ao/go-integrations-sdk/pkg/crypto@latest
+go get github.com/hive-ao/go-integrations-sdk/pkg/dooray@latest
+go get github.com/hive-ao/go-integrations-sdk/pkg/github@latest
+go get github.com/hive-ao/go-integrations-sdk/pkg/gitlab@latest
+go get github.com/hive-ao/go-integrations-sdk/pkg/grafana@latest
+go get github.com/hive-ao/go-integrations-sdk/pkg/kafka@latest
+go get github.com/hive-ao/go-integrations-sdk/pkg/slack@latest
 ```
 
-사내 GitLab(비공개 저장소)이라 아래 설정이 먼저 필요하다.
+hive-ao GitHub(비공개 저장소)라 아래 설정이 먼저 필요하다.
 
 ```
-go env -w GOPRIVATE=gitlab.frefins.link/*
+go env -w GOPRIVATE=github.com/hive-ao/*
 ```
 
-git 인증은 별도 설정 없이 기존 HTTPS 자격증명(macOS라면 Keychain에 저장된 것)을 그대로 쓴다. CI처럼 로컬 자격증명이 없는 환경은 deploy token 기반 `git config url.insteadOf`가 필요하다 — 소비 프로젝트의 CI 설정을 참고한다.
+git 인증은 GitHub 자격증명(로컬은 `gh auth login` 또는 Keychain의 HTTPS 자격증명)을 그대로 쓴다. CI처럼 로컬 자격증명이 없는 환경은 hive-ao 저장소 read 권한 토큰(PAT 또는 GitHub App 토큰)으로 `git config --global url."https://x-access-token:${SDK_GITHUB_TOKEN}@github.com/hive-ao/".insteadOf "https://github.com/hive-ao/"`를 설정한다 — 소비 프로젝트의 CI 설정을 참고한다. GitHub Actions의 기본 `GITHUB_TOKEN`은 다른 private 저장소를 읽지 못하므로 별도 토큰이 필요하다.
 
 ## 개발
 

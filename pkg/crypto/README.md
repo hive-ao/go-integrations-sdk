@@ -40,7 +40,7 @@
 import (
     "context"
 
-    "gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/crypto"
+    "github.com/hive-ao/go-integrations-sdk/pkg/crypto"
 )
 
 svc, err := crypto.New(context.Background(), crypto.Config{

@@ -9,7 +9,7 @@
 ```go
 import "context"
 import "github.com/google/go-github/v69/github"
-import sdkgithub "gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/github"
+import sdkgithub "github.com/hive-ao/go-integrations-sdk/pkg/github"
 
 client, err := sdkgithub.NewClient(token, 30) // *github.Client
 issues, resp, err := sdkgithub.ListIssues(context.Background(), client, sdkgithub.ListIssuesInput{Owner: "org", Repo: "repo"})
