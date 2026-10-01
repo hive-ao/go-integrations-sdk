@@ -1,6 +1,6 @@
 # go-integrations-sdk
 
-사내 도구들이 공통으로 쓰는 외부 시스템 연동 클라이언트를 모아둔 멀티 모듈 저장소다. `go-dooray-cli`/`go-dooray-hub`(agent)에 중복 구현되어 있던 Dooray API 클라이언트, `go-gitlab-cli`/agent에 중복 구현되어 있던 GitLab API 클라이언트를 통합했다. 향후 다른 연동도 이 저장소 아래 패키지로 추가한다.
+사내 도구들이 공통으로 쓰는 외부 시스템 연동 클라이언트를 모아둔 멀티 모듈 저장소다(GitHub `hive-ao` 조직의 비공개 저장소). `go-dooray-cli`/`go-dooray-hub`(agent)에 중복 구현되어 있던 Dooray API 클라이언트, `go-gitlab-cli`/agent에 중복 구현되어 있던 GitLab API 클라이언트를 통합했다. 향후 다른 연동도 이 저장소 아래 패키지로 추가한다.
 
 ## 구조
 
@@ -14,7 +14,8 @@ go-integrations-sdk/
     ├── github/          # google/go-github 기반 GitHub API 헬퍼 (저장소·이슈·PR·라벨·파일·웹훅·브랜치 보호·Actions 조회·Secrets)
     ├── gitlab/          # xanzy/go-gitlab 기반 GitLab API 헬퍼 (프로젝트·그룹·MR·댓글·discussion·파일·브랜치 보호·웹훅·사용자 이벤트·CI/CD 변수)
     ├── grafana/         # Grafana Alerting 웹훅 수신 페이로드 파싱 + 조회 전용 API 클라이언트 (대시보드·폴더·데이터소스·Loki·Prometheus·Alerting·Annotations·Tempo)
-    └── kafka/           # twmb/franz-go 기반 조회 전용 Kafka 클라이언트 (클러스터·토픽·컨슈머 그룹, 그룹 미가입 메시지 조회)
+    ├── kafka/           # twmb/franz-go 기반 조회 전용 Kafka 클라이언트 (클러스터·토픽·컨슈머 그룹, 그룹 미가입 메시지 조회)
+    └── slack/           # slack-go/slack 기반 Slack 클라이언트 (채널·스레드·사용자 조회, 메시지 송신, 폴링용 ListMessagesSince)
 ```
 
 **삭제(Delete) 기능은 제공하지 않는다** — 이 저장소 고유 지침. 자세한 내용은 `CLAUDE.md` 참고.
@@ -50,5 +51,10 @@ make vet     # go vet
 make test    # go test
 make tidy    # go work sync + 모듈별 go mod tidy
 ```
+
+## 버전과 CI
+
+- 패키지마다 독립 버전 태그(`pkg/<name>/vX.Y.Z`)로 발행한다. 소비 프로젝트는 필요한 모듈만 받는다.
+- CI는 GitHub Actions(`.github/workflows/ci.yml`)가 모든 `pkg/*`에 `go vet`·`go test`·`go build`를 돈다.
 
 상세 설계와 이관 결정 사항은 `docs/design.md`를 참고한다.
