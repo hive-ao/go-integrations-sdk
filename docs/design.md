@@ -2,8 +2,8 @@
 
 ## 배경 및 제약
 
-- `go-dooray-cli`와 `go-dooray-hub`(agent)가 Dooray API 클라이언트(Client, task, messenger, admin)를 각자 독립적으로 구현하면서 상당 부분이 중복되었다. `go-gitlab-cli`와 agent도 마찬가지로 GitLab API 연동을 각자 구현했다 — 다만 방식이 달랐다: go-gitlab-cli는 공식 라이브러리 `github.com/xanzy/go-gitlab` 위에 얇은 헬퍼(`internal/api`, 1140줄)를 얹었고, agent는 `net/http`로 직접 손으로 구현했다(`internal/gitlabapi`). 세 프로젝트 모두 사내 GitLab(`gitlab.frefins.link`)에서 운영되는 별도 저장소다.
-- 사내 GitLab은 `proxy.golang.org` / `sum.golang.org` 같은 공개 Go module proxy·checksum DB를 사용할 수 없다. 소비 프로젝트(cli, agent)에서 이 SDK를 받으려면 `GOPRIVATE=gitlab.frefins.link/*` 설정과 git 인증(SSH `insteadOf` 재작성 또는 CI 토큰)이 필요하다.
+- `go-dooray-cli`와 `go-dooray-hub`(agent)가 Dooray API 클라이언트(Client, task, messenger, admin)를 각자 독립적으로 구현하면서 상당 부분이 중복되었다. `go-gitlab-cli`와 agent도 마찬가지로 GitLab API 연동을 각자 구현했다 — 다만 방식이 달랐다: go-gitlab-cli는 공식 라이브러리 `github.com/xanzy/go-gitlab` 위에 얇은 헬퍼(`internal/api`, 1140줄)를 얹었고, agent는 `net/http`로 직접 손으로 구현했다(`internal/gitlabapi`). 세 프로젝트 모두 별도 저장소다(현재는 GitHub `hive-ao` 조직에서 운영하며, 원래 사내 GitLab에서 이관했다).
+- 이 저장소는 GitHub `hive-ao` 조직의 비공개 저장소라 `proxy.golang.org` / `sum.golang.org` 같은 공개 Go module proxy·checksum DB로 받을 수 없다. 소비 프로젝트(cli, agent, go-mcp-server)에서 이 SDK를 받으려면 `GOPRIVATE=github.com/hive-ao/*` 설정과 git 인증(로컬은 `gh auth login`/HTTPS 자격증명, CI는 `SDK_GITHUB_TOKEN` 기반 `insteadOf`)이 필요하다.
 - dooray 외에 gitlab, 향후 grafana/loki 등 통합 대상이 늘어날 가능성이 있어, 단일 모듈이 아닌 **멀티 모듈 모노레포**로 구성한다. `go-mcp-server`의 `pkg/<lib>`(독립 go.mod) 패턴을 그대로 준용한다.
 - `go-mcp-server`는 services와 pkg가 한 저장소 안에 있어 committed relative `replace`가 가능했지만, 이 SDK의 소비자(cli, agent)는 **별도 저장소**이므로 그 방식을 쓸 수 없다. 대신:
   - committed go.mod: 원격 태그 버전을 `require`
@@ -17,21 +17,21 @@ go-integrations-sdk/
 ├── go.work                  # 이 저장소 내부 경로(pkg/auth, pkg/crypto, pkg/dooray, pkg/github, pkg/gitlab, pkg/grafana, pkg/kafka, pkg/slack)만 참조 — 커밋 대상
 └── pkg/
     ├── auth/
-    │   └── go.mod           # module gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/auth
+    │   └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/auth
     ├── crypto/
-    │   └── go.mod           # module gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/crypto
+    │   └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/crypto
     ├── dooray/
-    │   └── go.mod           # module gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/dooray
+    │   └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/dooray
     ├── github/
-    │   └── go.mod           # module gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/github
+    │   └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/github
     ├── gitlab/
-    │   └── go.mod           # module gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/gitlab
+    │   └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/gitlab
     ├── grafana/
-    │   └── go.mod           # module gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/grafana
+    │   └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/grafana
     ├── kafka/
-    │   └── go.mod           # module gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/kafka
+    │   └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/kafka
     └── slack/
-        └── go.mod           # module gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/slack
+        └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/slack
 ```
 
 이 `go.work`는 저장소 자신의 하위 경로만 가리키므로 어느 클론에서도 유효하다 — `go-monorepo.md`의 기본 원칙대로 커밋한다. **커밋하지 않는 것은 이것과 별개로, 소비 프로젝트(cli/agent) 쪽에서 이 SDK를 형제 디렉터리로 오버레이할 때 쓰는 로컬 전용 `go.work`다** (아래 "설치·버전 전략" 참고) — 그건 저장소 밖 경로(`../go-integrations-sdk/...`)를 가리켜 클론마다 유효성이 달라지기 때문이다.
@@ -153,16 +153,16 @@ Grafana CLI/MCP를 그대로 붙여 쓸 때의 위험성(쓰기·삭제·alertin
 
 ## 설치·버전 전략
 
-- `pkg/dooray`, `pkg/github`, `pkg/gitlab`, `pkg/grafana`, `pkg/kafka`, `pkg/slack`는 각각 독립 go.mod → 독립 버전 태그(`pkg/dooray/vX.Y.Z`, `pkg/github/vX.Y.Z`, `pkg/gitlab/vX.Y.Z`, `pkg/grafana/vX.Y.Z`, `pkg/kafka/vX.Y.Z`, `pkg/slack/vX.Y.Z`)로 관리한다. 소비 프로젝트는 필요한 서브모듈만 받는다 (go-dooray-cli는 `pkg/dooray`만, go-dooray-hub(agent)는 dooray/gitlab/grafana 후보, go-gitlab-cli는 `pkg/gitlab`만, go-github-cli(아직 미생성)는 `pkg/github`만, go-kafka-cli는 `pkg/kafka`만, go-slack-cli는 `pkg/slack`만).
+- `pkg/dooray`, `pkg/github`, `pkg/gitlab`, `pkg/grafana`, `pkg/kafka`, `pkg/slack`는 각각 독립 go.mod → 독립 버전 태그(`pkg/dooray/vX.Y.Z`, `pkg/github/vX.Y.Z`, `pkg/gitlab/vX.Y.Z`, `pkg/grafana/vX.Y.Z`, `pkg/kafka/vX.Y.Z`, `pkg/slack/vX.Y.Z`)로 관리한다. 소비 프로젝트는 필요한 서브모듈만 받는다 (go-dooray-cli는 `pkg/dooray`만, go-dooray-hub(agent)는 dooray/gitlab/grafana 후보, go-gitlab-cli는 `pkg/gitlab`만, go-github-cli는 `pkg/github`만, go-kafka-cli는 `pkg/kafka`만, go-slack-cli는 `pkg/slack`만).
 - 소비 프로젝트의 committed go.mod에는 원격 태그 버전을 `require`한다.
 - 로컬 개발 중에는 `go-integrations-sdk`와 소비 프로젝트(go-dooray-cli, go-dooray-hub, go-gitlab-cli)가 같은 상위 디렉터리(`devtools/`)의 형제 폴더라는 점을 이용해 `go.work`로 로컬 경로를 오버레이한다. 이 오버레이용 `go.work`는 개인 개발 환경 전용이며 커밋하지 않는다(이 저장소 자신의 `go.work`와는 별개 — "저장소 구조" 참고).
-- private GitLab이므로 `GOPRIVATE=gitlab.frefins.link/*`가 로컬 env와 CI 변수 양쪽에 필요하다. git 인증은 로컬은 기존 HTTPS + macOS Keychain 자격증명을 그대로 사용한다(이미 push/fetch가 인증 프롬프트 없이 동작 확인, 2026-07-09) — 별도 SSH `insteadOf` 재작성은 불필요. CI는 로컬 Keychain을 쓸 수 없으므로 deploy token 기반 `insteadOf`를 사용한다.
-- 이 저장소 자신의 CI(`.gitlab-ci.yml`, 2026-07-09 신설)는 소비 프로젝트들과 달리 `before_script`(GOPRIVATE·deploy token)가 없다 — `pkg/dooray`/`pkg/grafana`/`pkg/kafka`/`pkg/slack`은 외부 의존성이 없거나 공개 저장소(franz-go, slack-go)만 의존하고, `pkg/gitlab`/`pkg/github`은 각각 공개 저장소인 `github.com/xanzy/go-gitlab`/`github.com/google/go-github`만 의존해서, 이 저장소 자체가 다른 `gitlab.frefins.link/*` private 모듈을 참조하지 않기 때문이다. CI 러너 이미지(`gitlab-runner-base`)에 `make`가 없어(최초 시도 시 `make: command not found`로 실패) `Makefile`의 `vet`/`test`/`build` 타깃과 동일한 동작을 셸 `for` 루프로 직접 실행한다 — `Makefile`은 로컬 개발용으로만 남아 있고 CI는 셸 루프를 쓴다. 이 순회 목록(`PKGS`)은 `Makefile`과 동일하게 `pkg/auth pkg/crypto pkg/dooray pkg/github pkg/gitlab pkg/grafana pkg/kafka pkg/slack` 전부를 돈다(2026-08-23 `pkg/auth`/`pkg/kafka`/`pkg/slack` 누락 공백을 발견해 보강).
+- private GitHub 저장소이므로 `GOPRIVATE=github.com/hive-ao/*`가 로컬 env와 CI 양쪽에 필요하다. git 인증은 로컬은 `gh auth login`(또는 HTTPS 자격증명)을 그대로 쓰고, CI는 로컬 자격증명이 없으므로 hive-ao 저장소 read 권한 토큰(`SDK_GITHUB_TOKEN`)으로 `git config --global url."https://x-access-token:${SDK_GITHUB_TOKEN}@github.com/hive-ao/".insteadOf "https://github.com/hive-ao/"`를 설정한다. GitHub Actions의 기본 `GITHUB_TOKEN`은 다른 private 저장소를 읽지 못하므로 별도 토큰이 필요하다.
+- 이 저장소 자신의 CI는 GitHub Actions(`.github/workflows/ci.yml`)이며 `push`/`pull_request`마다 `pkg/auth pkg/crypto pkg/dooray pkg/github pkg/gitlab pkg/grafana pkg/kafka pkg/slack` 전부에 `go vet`·`go test`·`go build`를 셸 `for` 루프로 돈다(`Makefile`의 `PKGS`와 같은 목록 — 모듈을 추가하면 두 곳을 함께 갱신한다). 이 저장소는 다른 hive-ao private 모듈을 참조하지 않으므로 `SDK_GITHUB_TOKEN`·`GOPRIVATE` 설정이 필요 없다.
 
 ## 현재 구현 한계
 
 - `pkg/crypto`는 신규 작성 완료(`go build`/`go vet`/`go test` 통과), 버전 태그는 아직 찍지 않았다. 실사용 소비 프로젝트가 아직 없어 KMS 키 소스 경로(`KeySourceKMS`)는 단위 테스트로만 검증했고 실제 AWS KMS 호출로는 검증하지 않았다 — 첫 소비 프로젝트가 정해지면 그 배선에서 검증한다. 상세 계획·Java 참고 구현과의 대응관계는 `docs/work-20260823-crypto-external-keys.md` 참고.
-- `pkg/dooray`, `pkg/gitlab` 코드 이관과 `go build`/`go vet`/`go test` 검증까지 완료했다. 버전 태그는 아직 찍지 않았다.
+- `pkg/dooray`, `pkg/gitlab` 코드 이관과 `go build`/`go vet`/`go test` 검증까지 완료했고, 각각 `pkg/<name>/vX.Y.Z` 태그로 발행되어 있다.
 - `pkg/dooray`의 드라이브(Drive) API(2026-09-08 신규, `v0.7.0`)는 읽기 전용 엔드포인트를 실 Dooray 토큰(DEV 프로젝트)으로 라이브 검증했다 — 그 과정에서 `DownloadFile`/`UploadFile`/`UpdateFileContent`가 실제로는 항상 404였던 버그(파일-api 호스트의 실제 경로에 `/downloads`·`/uploads` 세그먼트가 있는데 빠져 있었음)를 발견해 수정했다. 멀티파트 업로드 폼 필드명(`file`로 가정)은 여전히 미검증 — 업로드·이름변경·이동·복사·폴더생성·공유링크 같은 쓰기 엔드포인트는 실 토큰 쓰기 테스트를 아직 하지 않았다(사용자가 지금은 보류하기로 결정, 재개 시점 미정). `docs/tasks/20260908-dooray-drive-sdk.md`의 "라이브 테스트 결과" 확인 전엔 CLI/MCP의 쓰기 경로를 신뢰하지 않는다. go-dooray-cli의 `go.mod`가 오래전부터 `v0.3.0`에 멈춰 있어(2026-08-22 이후 그 저장소 CI가 계속 실패 중이었음) `v0.7.0`으로 갱신하며 함께 복구했다.
 - `pkg/grafana`는 웹훅 파싱 + 조회 전용 API 클라이언트(대시보드/폴더/데이터소스/Loki/Prometheus/Alerting/Annotations/Tempo) 작성 완료(`go build`/`go vet`/`go test` 통과), `pkg/grafana/v0.3.0` 태그 발행 완료(2026-08-23, Prometheus/Alerting/Annotations/Tempo 확장분 포함). go-dooray-agent가 웹훅 파싱 부분을 실제로 사용하도록 전환하는 작업은 아직 하지 않았다 — agent의 `internal/grafana/handler.go`는 여전히 자체 파싱 로직을 쓴다. 조회 전용 클라이언트의 실사용 소비 프로젝트는 go-mcp-server(grafana-mcp)다.
 - `pkg/github`는 신규 작성 완료(`go build`/`go vet` 통과, 테스트 파일 없음), `pkg/github/v0.1.0` 태그 발행 완료(2026-07-12). 소비 프로젝트 go-github-cli가 설계 문서(`go-github-cli/docs/design.md`) 단계에서 구현으로 넘어가는 중이라 실사용 검증은 아직 진행 중이다 — 구현 과정에서 API 형태가 바뀔 수 있다.
@@ -196,7 +196,7 @@ Grafana CLI/MCP를 그대로 붙여 쓸 때의 위험성(쓰기·삭제·alertin
 
 ## 공유 표준
 
-- 각 `pkg/<name>`은 독립 go.mod, module path는 `gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/<name>`.
+- 각 `pkg/<name>`은 독립 go.mod, module path는 `github.com/hive-ao/go-integrations-sdk/pkg/<name>`.
 - go 지시어는 소비 프로젝트 중 낮은 버전(go-dooray-cli의 1.25.0)에 맞춰 하위 호환을 유지한다.
 - 저자 블록 관례를 유지한다 (`// @author Seok Kyun. Choi.` / `// @since ...`).
 - `pkg/dooray`/`pkg/grafana`는 외부 의존성 없음(표준 라이브러리만), `pkg/gitlab`은 `xanzy/go-gitlab`, `pkg/github`는 `google/go-github`에 의존 — 도메인마다 적절한 기반이 다르므로 이 저장소 전체에 "외부 의존성 금지" 같은 획일적 규칙을 두지 않는다.
