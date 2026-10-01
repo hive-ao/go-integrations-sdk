@@ -19,7 +19,7 @@ import (
     "context"
 
     "github.com/gin-gonic/gin"
-    "gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/auth"
+    "github.com/hive-ao/go-integrations-sdk/pkg/auth"
 )
 
 a, err := auth.New(context.Background(), auth.Config{

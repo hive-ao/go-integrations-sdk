@@ -5,7 +5,7 @@ Grafana Alerting 웹훅(컨택트 포인트) 수신 페이로드 파싱 + **조�
 ## 웹훅 파싱
 
 ```go
-import "gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/grafana"
+import "github.com/hive-ao/go-integrations-sdk/pkg/grafana"
 
 // HTTP 핸들러 내부
 wh, err := grafana.ParseWebhook(body)

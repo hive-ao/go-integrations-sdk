@@ -3,7 +3,7 @@
 Slack 메시지 송신·조회 클라이언트(채널·스레드·사용자 조회 + 송신). [`slack-go/slack`](https://github.com/slack-go/slack) v0.29.0 기반. Socket Mode(수신)와 메시지 삭제는 이 패키지에 없다.
 
 ```go
-import "gitlab.frefins.link/sk.choi/go-integrations-sdk/pkg/slack"
+import "github.com/hive-ao/go-integrations-sdk/pkg/slack"
 
 client := slack.NewClient(botToken, 10) // xoxb-... 봇 토큰만 받는다
 
