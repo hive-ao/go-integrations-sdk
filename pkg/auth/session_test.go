@@ -3,6 +3,7 @@
 package auth
 
 import (
+	"strings"
 	"testing"
 	"time"
 
