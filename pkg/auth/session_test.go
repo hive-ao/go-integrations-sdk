@@ -3,6 +3,7 @@
 package auth
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -58,7 +59,7 @@ func TestJWTCodec_Decode(t *testing.T) {
 			t.Fatalf("Encode() error = %v", err)
 		}
 
-		tampered := signed[:len(signed)-1] + flipLastChar(signed)
+		tampered := corruptSignature(signed)
 		if _, err := codec.Decode(tampered); err == nil {
 			t.Fatal("위조된 세션이 거부되지 않았다")
 		}
@@ -78,15 +79,18 @@ func TestJWTCodec_Decode(t *testing.T) {
 	})
 }
 
-// flipLastChar returns a single replacement character for the last byte of
-// signed, guaranteed to differ from it, so the caller can corrupt a JWT's
-// signature deterministically.
-func flipLastChar(signed string) string {
-	last := signed[len(signed)-1]
-	if last == 'A' {
-		return "B"
+// corruptSignature replaces one character in the middle of signed's signature
+// segment, guaranteed to differ from the original. The last base64url
+// character of an HS256 signature is avoided on purpose: its low 2 bits are
+// padding, so changing only those leaves the decoded signature bytes intact
+// and the token would still verify.
+func corruptSignature(signed string) string {
+	i := strings.LastIndex(signed, ".") + 1 + (len(signed)-strings.LastIndex(signed, ".")-1)/2
+	repl := byte('A')
+	if signed[i] == 'A' {
+		repl = 'B'
 	}
-	return "A"
+	return signed[:i] + string(repl) + signed[i+1:]
 }
 
 func TestNeedsRenewal(t *testing.T) {
