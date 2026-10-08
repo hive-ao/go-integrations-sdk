@@ -151,6 +151,8 @@ Dooray REST API에는 휴지통 파일 영구삭제, 공유링크 삭제 엔드�
 |---|---|
 | `GetMe() (*Me, error)` | 내 회원 정보 조회(일반 토큰) |
 | `FetchMembers(projectID string) ([]Member, error)` | 프로젝트 멤버 목록 조회 |
+| `SearchMembers(opts SearchMembersOptions) ([]Member, error)` | 일반 토큰으로 구성원 검색(`name`·`externalEmailAddresses`·`userCode`, 하나 이상 필수, 전 페이지 순회). `name` 일치 방식은 서버 동작을 따른다 |
+| `GetMember(memberID string) (*Member, error)` | 일반 토큰으로 구성원 단건 조회(부서 필드는 비어 있음) |
 
 ### 어드민 (admin.go, `AdminClient` 전용)
 
