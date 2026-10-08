@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-10-08
+
+`pkg/dooray`에 일반 토큰 구성원 검색 `SearchMembers`(`GET /common/v1/members`, name·email·userCode 필터, 전 페이지 순회)와 단건 조회 `GetMember`(기존 비공개 `fetchMemberDetail` 공개)를 추가했다. 이름→organizationMemberId 조회로 메신저 DM 대상을 특정하기 위한 것이다. 상세는 `changelog/20261008.md`.
+
 ## 2026-09-09
 
 `pkg/dooray/v0.7.0` 태그 발행(사용자 승인). go-dooray-cli의 `go.mod`를 이 버전으로 갱신하는 과정에서 그 저장소가 오래전(`v0.3.0`에 멈춘 채)부터 CI가 계속 실패 중이었다는 것을 발견해 함께 복구했다 — go-dooray-cli 쪽 상세는 그 저장소 CHANGELOG 참고.
