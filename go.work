@@ -4,6 +4,7 @@ use (
 	./pkg/auth
 	./pkg/crypto
 	./pkg/dooray
+	./pkg/ga4
 	./pkg/github
 	./pkg/gitlab
 	./pkg/grafana
