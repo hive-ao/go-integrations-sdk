@@ -14,10 +14,12 @@
 
 ```
 go-integrations-sdk/
-├── go.work                  # 이 저장소 내부 경로(pkg/auth, pkg/crypto, pkg/dooray, pkg/ga4, pkg/github, pkg/gitlab, pkg/grafana, pkg/kafka, pkg/slack, pkg/sonarqube)만 참조 — 커밋 대상
+├── go.work                  # 이 저장소 내부 경로(pkg/auth, pkg/cloudflare, pkg/crypto, pkg/dooray, pkg/ga4, pkg/github, pkg/gitlab, pkg/grafana, pkg/kafka, pkg/slack, pkg/sonarqube)만 참조 — 커밋 대상
 └── pkg/
     ├── auth/
     │   └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/auth
+    ├── cloudflare/
+    │   └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/cloudflare
     ├── crypto/
     │   └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/crypto
     ├── dooray/
@@ -47,6 +49,7 @@ go-integrations-sdk/
 | 패키지 | 역할 | 상태 |
 |---|---|---|
 | pkg/auth | Google OIDC(frefins.com Workspace) 로그인 + 무상태 세션 쿠키(HS256 JWT, PKCE, `hd` 검증). gin 핸들러/미들웨어 제공. `coreos/go-oidc/v3` + `golang.org/x/oauth2` 사용 — 다른 pkg와 달리 discovery·JWKS 검증 때문에 외부 의존성이 있다 | 신규 작성 완료 (`go build`/`go vet`/`go test` 통과). 소비자: go-devopsman, go-dashboard — SSO 설계 배경은 ops-console `docs/tasks/20260812-google-oidc-sso.md` 참고 |
+| pkg/cloudflare | 공식 `cloudflare-go/v4`(v4.6.0)의 클라이언트로 조회(존·DNS 레코드·Workers 스크립트·Pages 프로젝트·배포) + DNS 레코드 **추가**(같은 타입·이름이 있으면 거부). 수정·삭제 없음, 라이브러리 타입은 노출하지 않는다 | 신규 작성 완료 (`go build`/`go vet`/`go test` 통과, httptest 검증·실계정 실측 전). 소비자: go-cloudflare-cli(신규) → go-mcp-server(cloudflare-mcp) |
 | pkg/crypto | Google Tink 기반 외부 연동 키(API 토큰·시크릿) 암복호화 — 결정적(AES-SIV)·무작위(AES-GCM), `v1:` 접두. keySource `local`(cleartext, 번들된 개발용 keyset)/`kms`(AWS KMS 봉투암호화 keyset을 `tink-go-awskms`로 직접 언랩) 분기. "우리 인프라" 컬럼 암호화(`go-frefins-sdk`의 `crypto`)와는 별개 — 두 패키지는 서로 의존하지 않는다 | 신규 작성 완료 (`go build`/`go vet`/`go test` 통과). 참고 구현: `frefins-spring-boot2-crypto`(Java). 실사용 소비자 미정 |
 | pkg/dooray | Dooray 업무·메신저·멤버·조직·위키·드라이브·어드민 API 클라이언트 + 프로젝트 웹훅(등록·수신 페이로드 파싱). 외부 의존성 없음(순수 표준 라이브러리) | 이관 완료 + 드라이브 신규 작성(`go build`/`go vet`/`go test` 통과), `pkg/dooray/v0.7.0` 태그 발행 완료(2026-09-09). 읽기 전용 엔드포인트는 실 토큰 라이브 검증 완료(실행 중 `/downloads`·`/uploads` 경로 버그 발견·수정) — 쓰기 엔드포인트는 아직 미검증, `docs/tasks/20260908-dooray-drive-sdk.md` 참고 |
 | pkg/ga4 | `google.golang.org/api`(`analyticsdata`·`analyticsadmin` v1beta 생성 클라이언트) 기반 조회 전용 Google Analytics(GA4) 클라이언트(계정 요약·속성·메타데이터·보고서·실시간 보고서·호환성 검사). 생성 클라이언트 타입을 공개 API에 노출하지 않는다. 인증은 서비스 계정 키 파일 또는 ADC, 스코프 `analytics.readonly` | 신규 작성 완료 (`go build`/`go vet`/`go test` 통과, httptest 검증·실계정 실측 전). 소비자: go-ga4-cli(신규) → go-mcp-server(ga4-mcp) |
