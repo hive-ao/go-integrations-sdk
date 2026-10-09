@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-10-09 (pkg/aws)
+
+`pkg/aws` 신설 — 공식 `aws-sdk-go-v2` 기반 조회 전용 AWS 클라이언트. 상세는 `changelog/20261009.md`.
+
 ## 2026-10-09 (pkg/cloudflare)
 
 `pkg/cloudflare` 신설 — 공식 `cloudflare-go/v4` 기반 조회 + DNS 레코드 추가 클라이언트. 상세는 `changelog/20261009.md`.
