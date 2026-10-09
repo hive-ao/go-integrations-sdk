@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-10-09 (pkg/coverage)
+
+`pkg/coverage` 신설 — 커버리지 보고서 파서 4종과 바뀐 줄 교차. 상세는 `changelog/20261009.md`.
+
+## 2026-10-09 (pkg/aws)
+
+`pkg/aws` 신설 — 공식 `aws-sdk-go-v2` 기반 조회 전용 AWS 클라이언트. 상세는 `changelog/20261009.md`.
+
+## 2026-10-09 (pkg/cloudflare)
+
+`pkg/cloudflare` 신설 — 공식 `cloudflare-go/v4` 기반 조회 + DNS 레코드 추가 클라이언트. 상세는 `changelog/20261009.md`.
+
+## 2026-10-09 (pkg/sonarqube)
+
+`pkg/sonarqube` 신설 — 조회 전용 SonarQube 클라이언트(Server·Cloud 공용: 프로젝트·품질 게이트·이슈·지표·파일별 커버리지·미커버 줄·규칙). 상세는 `changelog/20261009.md`.
+
 ## 2026-10-09
 
 `pkg/ga4` 신설 — `google.golang.org/api` 생성 클라이언트 기반 조회 전용 GA4 클라이언트(계정 요약·속성·메타데이터·보고서·실시간 보고서·호환성 검사). 상세는 `changelog/20261009.md`.
