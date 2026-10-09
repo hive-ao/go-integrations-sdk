@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-10-09 (pkg/youtube)
+
+`pkg/youtube` 신설 — YouTube Data v3·Analytics v2 클라이언트(조회·재개 가능 업로드·수정·재생목록·댓글 답글·자막·통계, OAuth 사용자 동의). 상세는 `changelog/20261009.md`.
+
 ## 2026-10-09 (pkg/coverage)
 
 `pkg/coverage` 신설 — 커버리지 보고서 파서 4종과 바뀐 줄 교차. 상세는 `changelog/20261009.md`.
