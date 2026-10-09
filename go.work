@@ -2,6 +2,9 @@ go 1.25.0
 
 use (
 	./pkg/auth
+	./pkg/aws
+	./pkg/cloudflare
+	./pkg/coverage
 	./pkg/crypto
 	./pkg/dooray
 	./pkg/ga4
@@ -10,4 +13,5 @@ use (
 	./pkg/grafana
 	./pkg/kafka
 	./pkg/slack
+	./pkg/sonarqube
 )

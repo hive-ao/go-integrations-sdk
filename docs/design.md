@@ -14,10 +14,16 @@
 
 ```
 go-integrations-sdk/
-├── go.work                  # 이 저장소 내부 경로(pkg/auth, pkg/crypto, pkg/dooray, pkg/ga4, pkg/github, pkg/gitlab, pkg/grafana, pkg/kafka, pkg/slack)만 참조 — 커밋 대상
+├── go.work                  # 이 저장소 내부 경로(pkg/auth, pkg/aws, pkg/cloudflare, pkg/coverage, pkg/crypto, pkg/dooray, pkg/ga4, pkg/github, pkg/gitlab, pkg/grafana, pkg/kafka, pkg/slack, pkg/sonarqube)만 참조 — 커밋 대상
 └── pkg/
     ├── auth/
     │   └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/auth
+    ├── aws/
+    │   └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/aws
+    ├── cloudflare/
+    │   └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/cloudflare
+    ├── coverage/
+    │   └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/coverage
     ├── crypto/
     │   └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/crypto
     ├── dooray/
@@ -32,8 +38,10 @@ go-integrations-sdk/
     │   └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/grafana
     ├── kafka/
     │   └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/kafka
-    └── slack/
-        └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/slack
+    ├── slack/
+    │   └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/slack
+    └── sonarqube/
+        └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/sonarqube
 ```
 
 이 `go.work`는 저장소 자신의 하위 경로만 가리키므로 어느 클론에서도 유효하다 — `go-monorepo.md`의 기본 원칙대로 커밋한다. **커밋하지 않는 것은 이것과 별개로, 소비 프로젝트(cli/agent) 쪽에서 이 SDK를 형제 디렉터리로 오버레이할 때 쓰는 로컬 전용 `go.work`다** (아래 "설치·버전 전략" 참고) — 그건 저장소 밖 경로(`../go-integrations-sdk/...`)를 가리켜 클론마다 유효성이 달라지기 때문이다.
@@ -45,6 +53,9 @@ go-integrations-sdk/
 | 패키지 | 역할 | 상태 |
 |---|---|---|
 | pkg/auth | Google OIDC(frefins.com Workspace) 로그인 + 무상태 세션 쿠키(HS256 JWT, PKCE, `hd` 검증). gin 핸들러/미들웨어 제공. `coreos/go-oidc/v3` + `golang.org/x/oauth2` 사용 — 다른 pkg와 달리 discovery·JWKS 검증 때문에 외부 의존성이 있다 | 신규 작성 완료 (`go build`/`go vet`/`go test` 통과). 소비자: go-devopsman, go-dashboard — SSO 설계 배경은 ops-console `docs/tasks/20260812-google-oidc-sso.md` 참고 |
+| pkg/aws | 공식 `aws-sdk-go-v2`(STS·EC2·ECS·CloudWatch Logs·S3·RDS·SSM) 기반 조회 전용 클라이언트(호출자 신원·EC2·ECS 서비스/태스크·로그 tail·S3 목록·RDS·SSM 파라미터 메타데이터). 비밀 값은 읽지 않고 쓰기 호출이 없다. 서비스별 최소 인터페이스로 가짜를 끼워 테스트한다 | 신규 작성 완료 (`go build`/`go vet`/`go test` 통과, 실 AWS 호출 없음). 소비자: go-aws-cli(신규, 바이너리 `aws-ro-cli`) → go-mcp-server(aws-mcp) |
+| pkg/cloudflare | 공식 `cloudflare-go/v4`(v4.6.0)의 클라이언트로 조회(존·DNS 레코드·Workers 스크립트·Pages 프로젝트·배포) + DNS 레코드 **추가**(같은 타입·이름이 있으면 거부). 수정·삭제 없음, 라이브러리 타입은 노출하지 않는다 | 신규 작성 완료 (`go build`/`go vet`/`go test` 통과, httptest 검증·실계정 실측 전). 소비자: go-cloudflare-cli(신규) → go-mcp-server(cloudflare-mcp) |
+| pkg/coverage | 커버리지 보고서 파서 4종(JaCoCo XML·Cobertura XML·lcov·Go coverprofile, 내용으로 자동 판별)과 경로 정규화·병합·요약, `git diff --unified=0` 텍스트를 받아 바뀐 줄 중 실행 안 된 줄을 계산. 테스트 실행·git 호출은 하지 않는다(입력은 바이트와 diff 텍스트). 외부 의존성 없음 | 신규 작성 완료 (`go build`/`go vet`/`go test` 통과, `testdata/` 형식별 예시 검증). 소비자: go-quality-cli(신규) → go-mcp-server(quality-mcp) |
 | pkg/crypto | Google Tink 기반 외부 연동 키(API 토큰·시크릿) 암복호화 — 결정적(AES-SIV)·무작위(AES-GCM), `v1:` 접두. keySource `local`(cleartext, 번들된 개발용 keyset)/`kms`(AWS KMS 봉투암호화 keyset을 `tink-go-awskms`로 직접 언랩) 분기. "우리 인프라" 컬럼 암호화(`go-frefins-sdk`의 `crypto`)와는 별개 — 두 패키지는 서로 의존하지 않는다 | 신규 작성 완료 (`go build`/`go vet`/`go test` 통과). 참고 구현: `frefins-spring-boot2-crypto`(Java). 실사용 소비자 미정 |
 | pkg/dooray | Dooray 업무·메신저·멤버·조직·위키·드라이브·어드민 API 클라이언트 + 프로젝트 웹훅(등록·수신 페이로드 파싱). 외부 의존성 없음(순수 표준 라이브러리) | 이관 완료 + 드라이브 신규 작성(`go build`/`go vet`/`go test` 통과), `pkg/dooray/v0.7.0` 태그 발행 완료(2026-09-09). 읽기 전용 엔드포인트는 실 토큰 라이브 검증 완료(실행 중 `/downloads`·`/uploads` 경로 버그 발견·수정) — 쓰기 엔드포인트는 아직 미검증, `docs/tasks/20260908-dooray-drive-sdk.md` 참고 |
 | pkg/ga4 | `google.golang.org/api`(`analyticsdata`·`analyticsadmin` v1beta 생성 클라이언트) 기반 조회 전용 Google Analytics(GA4) 클라이언트(계정 요약·속성·메타데이터·보고서·실시간 보고서·호환성 검사). 생성 클라이언트 타입을 공개 API에 노출하지 않는다. 인증은 서비스 계정 키 파일 또는 ADC, 스코프 `analytics.readonly` | 신규 작성 완료 (`go build`/`go vet`/`go test` 통과, httptest 검증·실계정 실측 전). 소비자: go-ga4-cli(신규) → go-mcp-server(ga4-mcp) |
@@ -53,6 +64,7 @@ go-integrations-sdk/
 | pkg/grafana | Grafana Alerting 웹훅(컨택트 포인트) 수신 페이로드 파싱(`ParseWebhook`) + 조회 전용 API 클라이언트(대시보드·폴더·데이터소스·Loki 로그 + Prometheus 메트릭·Alerting 조회·Annotations·Tempo 트레이스, 2026-08-23 확장). 외부 의존성 없음(순수 표준 라이브러리) | 이관·신규 작성·확장 완료 (`go build`/`go vet`/`go test` 통과). 소비자: go-grafana-cli, go-mcp-server(grafana-mcp) |
 | pkg/kafka | `twmb/franz-go`/`kadm` 기반 조회 전용 Kafka 클라이언트(클러스터·토픽·컨슈머 그룹 메타데이터 + 컨슈머 그룹 미가입 메시지 조회). 터널·프록시는 다루지 않는다 — `Config.BootstrapServers`가 이미 접속 가능한 주소라고 가정한다 | 신규 작성 완료 (`go build`/`go vet`/`go test` 통과). 소비자: go-mcp-server(신규 kafka-mcp) |
 | pkg/slack | `slack-go/slack` v0.29.0 기반 Slack 클라이언트(채널·스레드·사용자 조회 + 메시지 송신 + 폴링용 `ListMessagesSince`, 2026-08-23 추가). Socket Mode(수신)·메시지 삭제 없음. slack-go 타입을 공개 API에 노출하지 않는다(v0.x라 마이너 업그레이드가 소비자까지 깨뜨릴 수 있어서) | 신규 작성 완료 (`go build`/`go vet` 통과, 테스트 파일 없음). 소비자: go-mcp-server(신규 slack-mcp, slack-poll-mcp) |
+| pkg/sonarqube | 조회 전용 SonarQube 클라이언트 — 자체 설치형(Server)과 Cloud(`sonarcloud.io`·`sonarqube.us`)를 `Type`(비면 URL 호스트로 판별)으로 구분하는 한 클라이언트. 프로젝트·품질 게이트·이슈·지표·파일별 커버리지·미커버 줄·규칙 조회. Cloud는 `Organization` 필수, 심각도는 `impacts`/옛 `severity`를 한 타입으로 정규화. 외부 의존성 없음 | 신규 작성 완료 (`go build`/`go vet`/`go test` 통과, httptest 검증·실인스턴스 실측 전). 소비자: go-sonar-cli(신규) → go-mcp-server(sonarqube-mcp) |
 
 cli/agent 쪽 go.mod 전환(이 SDK를 실제로 import하도록 바꾸는 작업)은 아직 하지 않았다 — 이 저장소 안의 코드만 완성된 상태다.
 

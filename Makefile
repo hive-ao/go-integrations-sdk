@@ -1,4 +1,4 @@
-PKGS    := pkg/auth pkg/crypto pkg/dooray pkg/ga4 pkg/github pkg/gitlab pkg/grafana pkg/kafka pkg/slack
+PKGS    := pkg/auth pkg/aws pkg/cloudflare pkg/coverage pkg/crypto pkg/dooray pkg/ga4 pkg/github pkg/gitlab pkg/grafana pkg/kafka pkg/slack pkg/sonarqube
 MODULES := $(PKGS)
 
 build:
