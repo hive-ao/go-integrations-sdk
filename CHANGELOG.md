@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-10-09 (pkg/cloudflare)
+
+`pkg/cloudflare` 신설 — 공식 `cloudflare-go/v4` 기반 조회 + DNS 레코드 추가 클라이언트. 상세는 `changelog/20261009.md`.
+
 ## 2026-10-09 (pkg/sonarqube)
 
 `pkg/sonarqube` 신설 — 조회 전용 SonarQube 클라이언트(Server·Cloud 공용: 프로젝트·품질 게이트·이슈·지표·파일별 커버리지·미커버 줄·규칙). 상세는 `changelog/20261009.md`.
