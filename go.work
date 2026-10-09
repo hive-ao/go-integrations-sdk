@@ -4,6 +4,7 @@ use (
 	./pkg/auth
 	./pkg/aws
 	./pkg/cloudflare
+	./pkg/coverage
 	./pkg/crypto
 	./pkg/dooray
 	./pkg/ga4
