@@ -1,0 +1,5 @@
+mode: set
+github.com/acme/repo/svc/pkg/calc/calc.go:5.20,7.2 1 1
+github.com/acme/repo/svc/pkg/calc/calc.go:9.30,11.12 2 0
+github.com/acme/repo/svc/pkg/calc/calc.go:11.12,13.3 1 1
+github.com/acme/repo/svc/pkg/calc/calc.go:13.3,15.2 1 0
