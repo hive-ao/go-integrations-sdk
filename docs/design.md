@@ -14,7 +14,7 @@
 
 ```
 go-integrations-sdk/
-├── go.work                  # 이 저장소 내부 경로(pkg/auth, pkg/crypto, pkg/dooray, pkg/github, pkg/gitlab, pkg/grafana, pkg/kafka, pkg/slack)만 참조 — 커밋 대상
+├── go.work                  # 이 저장소 내부 경로(pkg/auth, pkg/crypto, pkg/dooray, pkg/ga4, pkg/github, pkg/gitlab, pkg/grafana, pkg/kafka, pkg/slack)만 참조 — 커밋 대상
 └── pkg/
     ├── auth/
     │   └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/auth
@@ -22,6 +22,8 @@ go-integrations-sdk/
     │   └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/crypto
     ├── dooray/
     │   └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/dooray
+    ├── ga4/
+    │   └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/ga4
     ├── github/
     │   └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/github
     ├── gitlab/
@@ -45,6 +47,7 @@ go-integrations-sdk/
 | pkg/auth | Google OIDC(frefins.com Workspace) 로그인 + 무상태 세션 쿠키(HS256 JWT, PKCE, `hd` 검증). gin 핸들러/미들웨어 제공. `coreos/go-oidc/v3` + `golang.org/x/oauth2` 사용 — 다른 pkg와 달리 discovery·JWKS 검증 때문에 외부 의존성이 있다 | 신규 작성 완료 (`go build`/`go vet`/`go test` 통과). 소비자: go-devopsman, go-dashboard — SSO 설계 배경은 ops-console `docs/tasks/20260812-google-oidc-sso.md` 참고 |
 | pkg/crypto | Google Tink 기반 외부 연동 키(API 토큰·시크릿) 암복호화 — 결정적(AES-SIV)·무작위(AES-GCM), `v1:` 접두. keySource `local`(cleartext, 번들된 개발용 keyset)/`kms`(AWS KMS 봉투암호화 keyset을 `tink-go-awskms`로 직접 언랩) 분기. "우리 인프라" 컬럼 암호화(`go-frefins-sdk`의 `crypto`)와는 별개 — 두 패키지는 서로 의존하지 않는다 | 신규 작성 완료 (`go build`/`go vet`/`go test` 통과). 참고 구현: `frefins-spring-boot2-crypto`(Java). 실사용 소비자 미정 |
 | pkg/dooray | Dooray 업무·메신저·멤버·조직·위키·드라이브·어드민 API 클라이언트 + 프로젝트 웹훅(등록·수신 페이로드 파싱). 외부 의존성 없음(순수 표준 라이브러리) | 이관 완료 + 드라이브 신규 작성(`go build`/`go vet`/`go test` 통과), `pkg/dooray/v0.7.0` 태그 발행 완료(2026-09-09). 읽기 전용 엔드포인트는 실 토큰 라이브 검증 완료(실행 중 `/downloads`·`/uploads` 경로 버그 발견·수정) — 쓰기 엔드포인트는 아직 미검증, `docs/tasks/20260908-dooray-drive-sdk.md` 참고 |
+| pkg/ga4 | `google.golang.org/api`(`analyticsdata`·`analyticsadmin` v1beta 생성 클라이언트) 기반 조회 전용 Google Analytics(GA4) 클라이언트(계정 요약·속성·메타데이터·보고서·실시간 보고서·호환성 검사). 생성 클라이언트 타입을 공개 API에 노출하지 않는다. 인증은 서비스 계정 키 파일 또는 ADC, 스코프 `analytics.readonly` | 신규 작성 완료 (`go build`/`go vet`/`go test` 통과, httptest 검증·실계정 실측 전). 소비자: go-ga4-cli(신규) → go-mcp-server(ga4-mcp) |
 | pkg/github | `google/go-github` 기반 GitHub API 헬퍼(저장소·저장소 수정·브랜치 보호·이슈·PR·PR 변경 파일·PR 댓글·PR 리뷰·라벨·파일 조회·웹훅·워크플로우/액션 조회) | 신규 작성 완료 (`go build`/`go vet` 통과, 테스트 파일 없음). 소비자 후보: go-github-cli(설계 문서 작성, 구현 진행 중) |
 | pkg/gitlab | `xanzy/go-gitlab` 기반 GitLab API 헬퍼(프로젝트·그룹·MR·댓글·discussion·파일·브랜치 조회/보호·웹훅 등록·웹훅 파싱·사용자·이벤트·파이프라인/job 조회) | 이관 완료 (`go build`/`go vet` 통과). 소비자 후보: go-gitlab-cli, go-dooray-hub(agent), go-mcp-server(gitlab-webhook-mcp) |
 | pkg/grafana | Grafana Alerting 웹훅(컨택트 포인트) 수신 페이로드 파싱(`ParseWebhook`) + 조회 전용 API 클라이언트(대시보드·폴더·데이터소스·Loki 로그 + Prometheus 메트릭·Alerting 조회·Annotations·Tempo 트레이스, 2026-08-23 확장). 외부 의존성 없음(순수 표준 라이브러리) | 이관·신규 작성·확장 완료 (`go build`/`go vet`/`go test` 통과). 소비자: go-grafana-cli, go-mcp-server(grafana-mcp) |
@@ -157,7 +160,7 @@ Grafana CLI/MCP를 그대로 붙여 쓸 때의 위험성(쓰기·삭제·alertin
 - 소비 프로젝트의 committed go.mod에는 원격 태그 버전을 `require`한다.
 - 로컬 개발 중에는 `go-integrations-sdk`와 소비 프로젝트(go-dooray-cli, go-dooray-hub, go-gitlab-cli)가 같은 상위 디렉터리(`devtools/`)의 형제 폴더라는 점을 이용해 `go.work`로 로컬 경로를 오버레이한다. 이 오버레이용 `go.work`는 개인 개발 환경 전용이며 커밋하지 않는다(이 저장소 자신의 `go.work`와는 별개 — "저장소 구조" 참고).
 - private GitHub 저장소이므로 `GOPRIVATE=github.com/hive-ao/*`가 로컬 env와 CI 양쪽에 필요하다. git 인증은 로컬은 `gh auth login`(또는 HTTPS 자격증명)을 그대로 쓰고, CI는 로컬 자격증명이 없으므로 hive-ao 저장소 read 권한 토큰(`SDK_GITHUB_TOKEN`)으로 `git config --global url."https://x-access-token:${SDK_GITHUB_TOKEN}@github.com/hive-ao/".insteadOf "https://github.com/hive-ao/"`를 설정한다. GitHub Actions의 기본 `GITHUB_TOKEN`은 다른 private 저장소를 읽지 못하므로 별도 토큰이 필요하다.
-- 이 저장소 자신의 CI는 GitHub Actions(`.github/workflows/ci.yml`)이며 `push`/`pull_request`마다 `pkg/auth pkg/crypto pkg/dooray pkg/github pkg/gitlab pkg/grafana pkg/kafka pkg/slack` 전부에 `go vet`·`go test`·`go build`를 셸 `for` 루프로 돈다(`Makefile`의 `PKGS`와 같은 목록 — 모듈을 추가하면 두 곳을 함께 갱신한다). 이 저장소는 다른 hive-ao private 모듈을 참조하지 않으므로 `SDK_GITHUB_TOKEN`·`GOPRIVATE` 설정이 필요 없다.
+- 이 저장소 자신의 CI는 GitHub Actions(`.github/workflows/ci.yml`)이며 `push`/`pull_request`마다 `pkg/auth pkg/crypto pkg/dooray pkg/ga4 pkg/github pkg/gitlab pkg/grafana pkg/kafka pkg/slack` 전부에 `go vet`·`go test`·`go build`를 셸 `for` 루프로 돈다(`Makefile`의 `PKGS`와 같은 목록 — 모듈을 추가하면 두 곳을 함께 갱신한다). 이 저장소는 다른 hive-ao private 모듈을 참조하지 않으므로 `SDK_GITHUB_TOKEN`·`GOPRIVATE` 설정이 필요 없다.
 
 ## 현재 구현 한계
 
