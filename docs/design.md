@@ -14,7 +14,7 @@
 
 ```
 go-integrations-sdk/
-├── go.work                  # 이 저장소 내부 경로(pkg/auth, pkg/crypto, pkg/dooray, pkg/ga4, pkg/github, pkg/gitlab, pkg/grafana, pkg/kafka, pkg/slack)만 참조 — 커밋 대상
+├── go.work                  # 이 저장소 내부 경로(pkg/auth, pkg/crypto, pkg/dooray, pkg/ga4, pkg/github, pkg/gitlab, pkg/grafana, pkg/kafka, pkg/slack, pkg/sonarqube)만 참조 — 커밋 대상
 └── pkg/
     ├── auth/
     │   └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/auth
@@ -32,8 +32,10 @@ go-integrations-sdk/
     │   └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/grafana
     ├── kafka/
     │   └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/kafka
-    └── slack/
-        └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/slack
+    ├── slack/
+    │   └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/slack
+    └── sonarqube/
+        └── go.mod           # module github.com/hive-ao/go-integrations-sdk/pkg/sonarqube
 ```
 
 이 `go.work`는 저장소 자신의 하위 경로만 가리키므로 어느 클론에서도 유효하다 — `go-monorepo.md`의 기본 원칙대로 커밋한다. **커밋하지 않는 것은 이것과 별개로, 소비 프로젝트(cli/agent) 쪽에서 이 SDK를 형제 디렉터리로 오버레이할 때 쓰는 로컬 전용 `go.work`다** (아래 "설치·버전 전략" 참고) — 그건 저장소 밖 경로(`../go-integrations-sdk/...`)를 가리켜 클론마다 유효성이 달라지기 때문이다.
@@ -53,6 +55,7 @@ go-integrations-sdk/
 | pkg/grafana | Grafana Alerting 웹훅(컨택트 포인트) 수신 페이로드 파싱(`ParseWebhook`) + 조회 전용 API 클라이언트(대시보드·폴더·데이터소스·Loki 로그 + Prometheus 메트릭·Alerting 조회·Annotations·Tempo 트레이스, 2026-08-23 확장). 외부 의존성 없음(순수 표준 라이브러리) | 이관·신규 작성·확장 완료 (`go build`/`go vet`/`go test` 통과). 소비자: go-grafana-cli, go-mcp-server(grafana-mcp) |
 | pkg/kafka | `twmb/franz-go`/`kadm` 기반 조회 전용 Kafka 클라이언트(클러스터·토픽·컨슈머 그룹 메타데이터 + 컨슈머 그룹 미가입 메시지 조회). 터널·프록시는 다루지 않는다 — `Config.BootstrapServers`가 이미 접속 가능한 주소라고 가정한다 | 신규 작성 완료 (`go build`/`go vet`/`go test` 통과). 소비자: go-mcp-server(신규 kafka-mcp) |
 | pkg/slack | `slack-go/slack` v0.29.0 기반 Slack 클라이언트(채널·스레드·사용자 조회 + 메시지 송신 + 폴링용 `ListMessagesSince`, 2026-08-23 추가). Socket Mode(수신)·메시지 삭제 없음. slack-go 타입을 공개 API에 노출하지 않는다(v0.x라 마이너 업그레이드가 소비자까지 깨뜨릴 수 있어서) | 신규 작성 완료 (`go build`/`go vet` 통과, 테스트 파일 없음). 소비자: go-mcp-server(신규 slack-mcp, slack-poll-mcp) |
+| pkg/sonarqube | 조회 전용 SonarQube 클라이언트 — 자체 설치형(Server)과 Cloud(`sonarcloud.io`·`sonarqube.us`)를 `Type`(비면 URL 호스트로 판별)으로 구분하는 한 클라이언트. 프로젝트·품질 게이트·이슈·지표·파일별 커버리지·미커버 줄·규칙 조회. Cloud는 `Organization` 필수, 심각도는 `impacts`/옛 `severity`를 한 타입으로 정규화. 외부 의존성 없음 | 신규 작성 완료 (`go build`/`go vet`/`go test` 통과, httptest 검증·실인스턴스 실측 전). 소비자: go-sonar-cli(신규) → go-mcp-server(sonarqube-mcp) |
 
 cli/agent 쪽 go.mod 전환(이 SDK를 실제로 import하도록 바꾸는 작업)은 아직 하지 않았다 — 이 저장소 안의 코드만 완성된 상태다.
 

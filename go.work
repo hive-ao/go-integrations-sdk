@@ -10,4 +10,5 @@ use (
 	./pkg/grafana
 	./pkg/kafka
 	./pkg/slack
+	./pkg/sonarqube
 )
