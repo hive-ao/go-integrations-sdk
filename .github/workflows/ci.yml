@@ -15,6 +15,6 @@ jobs:
           cache: false
       - name: vet, test, build
         run: |
-          for m in pkg/auth pkg/aws pkg/cloudflare pkg/coverage pkg/crypto pkg/dooray pkg/ga4 pkg/github pkg/gitlab pkg/grafana pkg/kafka pkg/slack pkg/sonarqube; do
+          for m in pkg/auth pkg/aws pkg/cloudflare pkg/coverage pkg/crypto pkg/dooray pkg/ga4 pkg/github pkg/gitlab pkg/grafana pkg/kafka pkg/slack pkg/sonarqube pkg/youtube; do
             (cd "$m" && go vet ./... && go test ./... && go build ./...) || exit 1
           done
