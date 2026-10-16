@@ -5,11 +5,10 @@ package aws
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 
 	awssdk "github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs"
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
 	"github.com/aws/aws-sdk-go-v2/service/ecs"
@@ -48,19 +47,22 @@ type (
 	}
 )
 
-// Options configures New.
+// ErrNoCredentials is returned by New when the access key, secret key or
+// region is missing. IsAuth reports it as true.
+var ErrNoCredentials = errors.New("aws: access key id, secret access key and region are required")
+
+// Options configures New. All three fields are required.
 type Options struct {
-	// Profile is a shared-config profile (~/.aws/config, ~/.aws/credentials).
-	// Empty uses the default credential chain (AWS_PROFILE, environment, role).
-	Profile string
-	// Region overrides the region. Empty uses AWS_REGION / the profile's region.
-	Region string
+	AccessKeyID     string
+	SecretAccessKey string
+	Region          string
 }
 
 // Client is a read-only AWS client over STS, EC2, ECS, CloudWatch Logs, S3,
 // RDS and SSM. It never reads secret values (SSM parameter values, S3
-// object bodies) and provides no write call. Credentials come from the
-// standard chain and are never stored.
+// object bodies) and provides no write call. Credentials are the static keys
+// given to New; the environment, ~/.aws, SSO and instance roles are never
+// consulted.
 type Client struct {
 	sts  stsAPI
 	ec2  ec2API
@@ -71,20 +73,16 @@ type Client struct {
 	ssm  ssmAPI
 }
 
-// New loads the AWS configuration and builds a Client. It makes no AWS call.
-func New(ctx context.Context, opts Options) (*Client, error) {
-	var lo []func(*config.LoadOptions) error
-	if opts.Profile != "" {
-		lo = append(lo, config.WithSharedConfigProfile(opts.Profile))
+// New builds a Client from static credentials. It makes no AWS call. A
+// missing key or region returns ErrNoCredentials.
+func New(_ context.Context, opts Options) (*Client, error) {
+	if opts.AccessKeyID == "" || opts.SecretAccessKey == "" || opts.Region == "" {
+		return nil, ErrNoCredentials
 	}
-	if opts.Region != "" {
-		lo = append(lo, config.WithRegion(opts.Region))
-	}
-	cfg, err := config.LoadDefaultConfig(ctx, lo...)
-	if err != nil {
-		return nil, fmt.Errorf("aws: load config: %w", err)
-	}
-	return newFromConfig(cfg), nil
+	return newFromConfig(awssdk.Config{
+		Region:      opts.Region,
+		Credentials: credentials.NewStaticCredentialsProvider(opts.AccessKeyID, opts.SecretAccessKey, ""),
+	}), nil
 }
 
 func newFromConfig(cfg awssdk.Config) *Client {
@@ -111,6 +109,9 @@ var authCodes = map[string]bool{
 func IsAuth(err error) bool {
 	if err == nil {
 		return false
+	}
+	if errors.Is(err, ErrNoCredentials) {
+		return true
 	}
 	var ae smithy.APIError
 	if errors.As(err, &ae) && authCodes[ae.ErrorCode()] {

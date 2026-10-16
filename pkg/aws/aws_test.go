@@ -295,3 +295,32 @@ func TestIsAuth(t *testing.T) {
 		t.Errorf("wrapped err not detected: %v", err)
 	}
 }
+
+func TestNewIgnoresAmbientCredentials(t *testing.T) {
+	t.Setenv("AWS_ACCESS_KEY_ID", "ENVKEY")
+	t.Setenv("AWS_SECRET_ACCESS_KEY", "ENVSECRET")
+	t.Setenv("AWS_PROFILE", "other")
+	t.Setenv("AWS_REGION", "us-east-1")
+	t.Setenv("HOME", t.TempDir())
+
+	if _, err := New(context.Background(), Options{}); !errors.Is(err, ErrNoCredentials) || !IsAuth(err) {
+		t.Fatalf("empty options: err=%v", err)
+	}
+	for _, o := range []Options{
+		{SecretAccessKey: "s", Region: "r"},
+		{AccessKeyID: "k", Region: "r"},
+		{AccessKeyID: "k", SecretAccessKey: "s"},
+	} {
+		if _, err := New(context.Background(), o); !errors.Is(err, ErrNoCredentials) {
+			t.Fatalf("%+v: err=%v", o, err)
+		}
+	}
+
+	c, err := New(context.Background(), Options{AccessKeyID: "K", SecretAccessKey: "S", Region: "ap-northeast-2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.sts == nil {
+		t.Fatal("client not built")
+	}
+}

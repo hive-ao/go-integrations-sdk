@@ -5,7 +5,7 @@
 ```go
 import "github.com/hive-ao/go-integrations-sdk/pkg/aws"
 
-c, err := aws.New(ctx, aws.Options{Profile: "dev", Region: "ap-northeast-2"}) // 둘 다 비면 표준 자격증명 체인
+c, err := aws.New(ctx, aws.Options{AccessKeyID: "AKIA…", SecretAccessKey: "…", Region: "ap-northeast-2"}) // 셋 다 필수
 
 id, err := c.CallerIdentity(ctx)
 vms, err := c.ListEC2Instances(ctx, aws.EC2Options{States: []string{"running"}, Tags: map[string]string{"Env": "prod"}})
@@ -19,7 +19,7 @@ params, err := c.ListSSMParameters(ctx, "/app", 0)
 
 | 함수 | API | 설명 |
 |---|---|---|
-| `New(ctx, Options)` | — | `Profile`(공유 설정 `~/.aws/config`·`~/.aws/credentials`)·`Region`. 자격증명은 저장하지 않으며 AWS 호출도 하지 않는다 |
+| `New(ctx, Options)` | — | 정적 자격증명(`AccessKeyID`·`SecretAccessKey`)과 `Region`(모두 필수, 비면 `ErrNoCredentials`). 환경변수·`~/.aws`·SSO·인스턴스 역할은 읽지 않는다. AWS 호출도 하지 않는다 |
 | `CallerIdentity` | STS `GetCallerIdentity` | 계정·ARN·UserID |
 | `ListEC2Instances` | EC2 `DescribeInstances` | 상태·태그(`key=value`, AND) 필터, 최근 기동 순 |
 | `ListECSServices` | ECS `ListServices`+`DescribeServices` | 원하는 수·실행 수·배포 상태·롤아웃 |
@@ -30,6 +30,6 @@ params, err := c.ListSSMParameters(ctx, "/app", 0)
 | `ListSSMParameters` | SSM `DescribeParameters` | 이름·타입·버전·수정 시각만. 경로 아래를 재귀 조회. `GetParameter`는 호출하지 않는다 |
 
 - 목록 `limit` 기본 50·최대 500(0이면 기본값).
-- `IsAuth(err)`는 자격증명 없음·만료·AccessDenied 계열을 판별한다.
+- `IsAuth(err)`는 `ErrNoCredentials`·만료·AccessDenied 계열을 판별한다.
 - 필요한 IAM 권한은 위 API의 읽기 동작(`sts:GetCallerIdentity`, `ec2:DescribeInstances`, `ecs:List*`·`Describe*`, `logs:FilterLogEvents`, `s3:ListBucket`, `rds:DescribeDBInstances`, `ssm:DescribeParameters`)이다.
 - 테스트는 서비스별 최소 인터페이스를 가짜로 바꿔 끼워 변환을 검증한다.
