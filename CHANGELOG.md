@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-10-17 (pkg/aws)
+
+`aws.New`가 정적 자격증명만 받는다(표준 체인 제거, 호환 깨짐). 상세는 `changelog/20261017.md`.
+
 ## 2026-10-10 (pkg/github)
 
 `NewClientWithBaseURL` 추가 — baseURL로 GitHub Enterprise 지원. 상세는 `changelog/20261010.md`.
