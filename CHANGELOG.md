@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-10-17 (pkg/gitlab)
+
+`GetPipelineTestReport` 추가 — 파이프라인 JUnit 테스트 리포트(개수·test_suites) 조회. 버전 미발행(Unreleased).
+
 ## 2026-09-09
 
 `pkg/dooray/v0.7.0` 태그 발행(사용자 승인). go-dooray-cli의 `go.mod`를 이 버전으로 갱신하는 과정에서 그 저장소가 오래전(`v0.3.0`에 멈춘 채)부터 CI가 계속 실패 중이었다는 것을 발견해 함께 복구했다 — go-dooray-cli 쪽 상세는 그 저장소 CHANGELOG 참고.
