@@ -4,6 +4,42 @@
 
 `GetPipelineTestReport` 추가 — 파이프라인 JUnit 테스트 리포트(개수·test_suites) 조회. 버전 미발행(Unreleased).
 
+## 2026-10-17 (pkg/aws)
+
+`aws.New`가 정적 자격증명만 받는다(표준 체인 제거, 호환 깨짐). 상세는 `changelog/20261017.md`.
+
+## 2026-10-10 (pkg/github)
+
+`NewClientWithBaseURL` 추가 — baseURL로 GitHub Enterprise 지원. 상세는 `changelog/20261010.md`.
+
+## 2026-10-09 (pkg/youtube)
+
+`pkg/youtube` 신설 — YouTube Data v3·Analytics v2 클라이언트(조회·재개 가능 업로드·수정·재생목록·댓글 답글·자막·통계, OAuth 사용자 동의). 상세는 `changelog/20261009.md`.
+
+## 2026-10-09 (pkg/coverage)
+
+`pkg/coverage` 신설 — 커버리지 보고서 파서 4종과 바뀐 줄 교차. 상세는 `changelog/20261009.md`.
+
+## 2026-10-09 (pkg/aws)
+
+`pkg/aws` 신설 — 공식 `aws-sdk-go-v2` 기반 조회 전용 AWS 클라이언트. 상세는 `changelog/20261009.md`.
+
+## 2026-10-09 (pkg/cloudflare)
+
+`pkg/cloudflare` 신설 — 공식 `cloudflare-go/v4` 기반 조회 + DNS 레코드 추가 클라이언트. 상세는 `changelog/20261009.md`.
+
+## 2026-10-09 (pkg/sonarqube)
+
+`pkg/sonarqube` 신설 — 조회 전용 SonarQube 클라이언트(Server·Cloud 공용: 프로젝트·품질 게이트·이슈·지표·파일별 커버리지·미커버 줄·규칙). 상세는 `changelog/20261009.md`.
+
+## 2026-10-09
+
+`pkg/ga4` 신설 — `google.golang.org/api` 생성 클라이언트 기반 조회 전용 GA4 클라이언트(계정 요약·속성·메타데이터·보고서·실시간 보고서·호환성 검사). 상세는 `changelog/20261009.md`.
+
+## 2026-10-08
+
+`pkg/dooray`에 일반 토큰 구성원 검색 `SearchMembers`(`GET /common/v1/members`, name·email·userCode 필터, 전 페이지 순회)와 단건 조회 `GetMember`(기존 비공개 `fetchMemberDetail` 공개)를 추가했다. 이름→organizationMemberId 조회로 메신저 DM 대상을 특정하기 위한 것이다. 상세는 `changelog/20261008.md`.
+
 ## 2026-09-09
 
 `pkg/dooray/v0.7.0` 태그 발행(사용자 승인). go-dooray-cli의 `go.mod`를 이 버전으로 갱신하는 과정에서 그 저장소가 오래전(`v0.3.0`에 멈춘 채)부터 CI가 계속 실패 중이었다는 것을 발견해 함께 복구했다 — go-dooray-cli 쪽 상세는 그 저장소 CHANGELOG 참고.

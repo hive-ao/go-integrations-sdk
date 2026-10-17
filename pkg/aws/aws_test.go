@@ -1,0 +1,326 @@
+// @author Seok Kyun. Choi.
+// @since 2026-10-09
+package aws
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs"
+	cwltypes "github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs/types"
+	"github.com/aws/aws-sdk-go-v2/service/ec2"
+	ec2types "github.com/aws/aws-sdk-go-v2/service/ec2/types"
+	"github.com/aws/aws-sdk-go-v2/service/ecs"
+	ecstypes "github.com/aws/aws-sdk-go-v2/service/ecs/types"
+	"github.com/aws/aws-sdk-go-v2/service/rds"
+	rdstypes "github.com/aws/aws-sdk-go-v2/service/rds/types"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
+	"github.com/aws/aws-sdk-go-v2/service/ssm"
+	ssmtypes "github.com/aws/aws-sdk-go-v2/service/ssm/types"
+	"github.com/aws/aws-sdk-go-v2/service/sts"
+	"github.com/aws/smithy-go"
+)
+
+// fake implements every service subset; each test sets only the funcs it needs.
+type fake struct {
+	getCallerIdentity   func(*sts.GetCallerIdentityInput) (*sts.GetCallerIdentityOutput, error)
+	describeInstances   func(*ec2.DescribeInstancesInput) (*ec2.DescribeInstancesOutput, error)
+	listServices        func(*ecs.ListServicesInput) (*ecs.ListServicesOutput, error)
+	describeServices    func(*ecs.DescribeServicesInput) (*ecs.DescribeServicesOutput, error)
+	listTasks           func(*ecs.ListTasksInput) (*ecs.ListTasksOutput, error)
+	describeTasks       func(*ecs.DescribeTasksInput) (*ecs.DescribeTasksOutput, error)
+	filterLogEvents     func(*cloudwatchlogs.FilterLogEventsInput) (*cloudwatchlogs.FilterLogEventsOutput, error)
+	listObjectsV2       func(*s3.ListObjectsV2Input) (*s3.ListObjectsV2Output, error)
+	describeDBInstances func(*rds.DescribeDBInstancesInput) (*rds.DescribeDBInstancesOutput, error)
+	describeParameters  func(*ssm.DescribeParametersInput) (*ssm.DescribeParametersOutput, error)
+}
+
+func (f *fake) GetCallerIdentity(_ context.Context, in *sts.GetCallerIdentityInput, _ ...func(*sts.Options)) (*sts.GetCallerIdentityOutput, error) {
+	return f.getCallerIdentity(in)
+}
+func (f *fake) DescribeInstances(_ context.Context, in *ec2.DescribeInstancesInput, _ ...func(*ec2.Options)) (*ec2.DescribeInstancesOutput, error) {
+	return f.describeInstances(in)
+}
+func (f *fake) ListServices(_ context.Context, in *ecs.ListServicesInput, _ ...func(*ecs.Options)) (*ecs.ListServicesOutput, error) {
+	return f.listServices(in)
+}
+func (f *fake) DescribeServices(_ context.Context, in *ecs.DescribeServicesInput, _ ...func(*ecs.Options)) (*ecs.DescribeServicesOutput, error) {
+	return f.describeServices(in)
+}
+func (f *fake) ListTasks(_ context.Context, in *ecs.ListTasksInput, _ ...func(*ecs.Options)) (*ecs.ListTasksOutput, error) {
+	return f.listTasks(in)
+}
+func (f *fake) DescribeTasks(_ context.Context, in *ecs.DescribeTasksInput, _ ...func(*ecs.Options)) (*ecs.DescribeTasksOutput, error) {
+	return f.describeTasks(in)
+}
+func (f *fake) FilterLogEvents(_ context.Context, in *cloudwatchlogs.FilterLogEventsInput, _ ...func(*cloudwatchlogs.Options)) (*cloudwatchlogs.FilterLogEventsOutput, error) {
+	return f.filterLogEvents(in)
+}
+func (f *fake) ListObjectsV2(_ context.Context, in *s3.ListObjectsV2Input, _ ...func(*s3.Options)) (*s3.ListObjectsV2Output, error) {
+	return f.listObjectsV2(in)
+}
+func (f *fake) DescribeDBInstances(_ context.Context, in *rds.DescribeDBInstancesInput, _ ...func(*rds.Options)) (*rds.DescribeDBInstancesOutput, error) {
+	return f.describeDBInstances(in)
+}
+func (f *fake) DescribeParameters(_ context.Context, in *ssm.DescribeParametersInput, _ ...func(*ssm.Options)) (*ssm.DescribeParametersOutput, error) {
+	return f.describeParameters(in)
+}
+
+func newFake(f *fake) *Client {
+	return &Client{sts: f, ec2: f, ecs: f, logs: f, s3: f, rds: f, ssm: f}
+}
+
+var ctx = context.Background()
+
+func TestCallerIdentity(t *testing.T) {
+	c := newFake(&fake{getCallerIdentity: func(*sts.GetCallerIdentityInput) (*sts.GetCallerIdentityOutput, error) {
+		return &sts.GetCallerIdentityOutput{Account: ptr("123"), Arn: ptr("arn:aws:iam::123:role/x"), UserId: ptr("U")}, nil
+	}})
+	got, err := c.CallerIdentity(ctx)
+	if err != nil || got.Account != "123" || got.ARN != "arn:aws:iam::123:role/x" {
+		t.Errorf("got %+v %v", got, err)
+	}
+}
+
+func TestListEC2Instances(t *testing.T) {
+	t1, t2 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)
+	calls := 0
+	c := newFake(&fake{describeInstances: func(in *ec2.DescribeInstancesInput) (*ec2.DescribeInstancesOutput, error) {
+		calls++
+		if calls == 1 {
+			names := map[string][]string{}
+			for _, f := range in.Filters {
+				names[*f.Name] = f.Values
+			}
+			if names["instance-state-name"][0] != "running" || names["tag:Env"][0] != "prod" || len(in.Filters) != 2 {
+				t.Errorf("filters %+v", in.Filters)
+			}
+			return &ec2.DescribeInstancesOutput{
+				NextToken: ptr("n"),
+				Reservations: []ec2types.Reservation{{Instances: []ec2types.Instance{{
+					InstanceId: ptr("i-old"), InstanceType: ec2types.InstanceTypeT3Micro, LaunchTime: &t1,
+					State: &ec2types.InstanceState{Name: ec2types.InstanceStateNameRunning},
+				}}}},
+			}, nil
+		}
+		if in.NextToken == nil || *in.NextToken != "n" {
+			t.Errorf("next token not passed")
+		}
+		return &ec2.DescribeInstancesOutput{Reservations: []ec2types.Reservation{{Instances: []ec2types.Instance{{
+			InstanceId: ptr("i-new"), LaunchTime: &t2, PrivateIpAddress: ptr("10.0.0.1"),
+			Placement: &ec2types.Placement{AvailabilityZone: ptr("ap-northeast-2a")},
+			Tags:      []ec2types.Tag{{Key: ptr("Name"), Value: ptr("web")}},
+			State:     &ec2types.InstanceState{Name: ec2types.InstanceStateNameRunning},
+		}}}}}, nil
+	}})
+	got, err := c.ListEC2Instances(ctx, EC2Options{States: []string{"running"}, Tags: map[string]string{"Env": "prod"}})
+	if err != nil || len(got) != 2 || got[0].ID != "i-new" || got[0].Name != "web" || got[0].Zone != "ap-northeast-2a" || got[1].State != "running" {
+		t.Errorf("got %+v %v", got, err)
+	}
+	calls = 0
+	limited, _ := c.ListEC2Instances(ctx, EC2Options{States: []string{"running"}, Tags: map[string]string{"Env": "prod"}, Limit: 1})
+	if len(limited) != 1 || limited[0].ID != "i-new" {
+		t.Errorf("limit: %d", len(limited))
+	}
+}
+
+func TestListECSServices(t *testing.T) {
+	var arns []string
+	for i := 0; i < 12; i++ {
+		arns = append(arns, "arn:aws:ecs:r:1:service/c/s"+string(rune('a'+i)))
+	}
+	var batches []int
+	c := newFake(&fake{
+		listServices: func(in *ecs.ListServicesInput) (*ecs.ListServicesOutput, error) {
+			if *in.Cluster != "c" {
+				t.Errorf("cluster %q", *in.Cluster)
+			}
+			return &ecs.ListServicesOutput{ServiceArns: arns}, nil
+		},
+		describeServices: func(in *ecs.DescribeServicesInput) (*ecs.DescribeServicesOutput, error) {
+			batches = append(batches, len(in.Services))
+			var svcs []ecstypes.Service
+			for _, a := range in.Services {
+				svcs = append(svcs, ecstypes.Service{
+					ServiceName: ptr(shortName(a)), Status: ptr("ACTIVE"), DesiredCount: 2, RunningCount: 1, PendingCount: 1,
+					TaskDefinition: ptr("arn:aws:ecs:r:1:task-definition/app:7"),
+					Deployments:    []ecstypes.Deployment{{Status: ptr("PRIMARY"), RolloutState: ecstypes.DeploymentRolloutStateInProgress, DesiredCount: 2, RunningCount: 1, FailedTasks: 3}},
+				})
+			}
+			return &ecs.DescribeServicesOutput{Services: svcs}, nil
+		},
+	})
+	got, err := c.ListECSServices(ctx, "c", 0)
+	if err != nil || len(got) != 12 || len(batches) != 2 || batches[0] != 10 || batches[1] != 2 {
+		t.Fatalf("got %d batches %v err %v", len(got), batches, err)
+	}
+	if got[0].TaskDefinition != "app:7" || got[0].Deployments[0].RolloutState != "IN_PROGRESS" || got[0].Deployments[0].Failed != 3 {
+		t.Errorf("service %+v", got[0])
+	}
+}
+
+func TestListECSTasks(t *testing.T) {
+	started := time.Now()
+	c := newFake(&fake{
+		listTasks: func(in *ecs.ListTasksInput) (*ecs.ListTasksOutput, error) {
+			if in.ServiceName == nil || *in.ServiceName != "svc" {
+				t.Errorf("service %v", in.ServiceName)
+			}
+			return &ecs.ListTasksOutput{TaskArns: []string{"arn:aws:ecs:r:1:task/c/abc"}}, nil
+		},
+		describeTasks: func(in *ecs.DescribeTasksInput) (*ecs.DescribeTasksOutput, error) {
+			return &ecs.DescribeTasksOutput{Tasks: []ecstypes.Task{{
+				TaskArn: ptr("arn:aws:ecs:r:1:task/c/abc"), TaskDefinitionArn: ptr("arn:aws:ecs:r:1:task-definition/app:7"),
+				LastStatus: ptr("RUNNING"), DesiredStatus: ptr("RUNNING"), HealthStatus: ecstypes.HealthStatusHealthy, StartedAt: &started,
+			}}}, nil
+		},
+	})
+	got, err := c.ListECSTasks(ctx, "c", "svc", 0)
+	if err != nil || len(got) != 1 || got[0].ID != "abc" || got[0].TaskDefinition != "app:7" || got[0].Health != "HEALTHY" {
+		t.Errorf("got %+v %v", got, err)
+	}
+}
+
+func TestTailLogs(t *testing.T) {
+	calls := 0
+	before := time.Now()
+	c := newFake(&fake{filterLogEvents: func(in *cloudwatchlogs.FilterLogEventsInput) (*cloudwatchlogs.FilterLogEventsOutput, error) {
+		calls++
+		if *in.LogGroupName != "/g" || *in.FilterPattern != "ERROR" {
+			t.Errorf("input %+v", in)
+		}
+		if start := time.UnixMilli(*in.StartTime); before.Sub(start) < 59*time.Minute || before.Sub(start) > 61*time.Minute {
+			t.Errorf("start %v", start)
+		}
+		mk := func(ms int64, m string) cwltypes.FilteredLogEvent {
+			return cwltypes.FilteredLogEvent{Timestamp: ptr(ms), Message: ptr(m), LogStreamName: ptr("s")}
+		}
+		if calls == 1 {
+			return &cloudwatchlogs.FilterLogEventsOutput{NextToken: ptr("n"), Events: []cwltypes.FilteredLogEvent{mk(1000, "a"), mk(2000, "b")}}, nil
+		}
+		return &cloudwatchlogs.FilterLogEventsOutput{Events: []cwltypes.FilteredLogEvent{mk(3000, "c")}}, nil
+	}})
+	got, err := c.TailLogs(ctx, "/g", LogsOptions{Since: time.Hour, Filter: "ERROR", Limit: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Events) != 2 || got.Events[0].Message != "b" || got.Events[1].Message != "c" || got.Scanned != 3 || !got.Truncated {
+		t.Errorf("got %+v", got)
+	}
+	if !got.Events[1].Time.Equal(time.UnixMilli(3000)) {
+		t.Errorf("time %v", got.Events[1].Time)
+	}
+}
+
+func TestListS3Objects(t *testing.T) {
+	calls := 0
+	c := newFake(&fake{listObjectsV2: func(in *s3.ListObjectsV2Input) (*s3.ListObjectsV2Output, error) {
+		calls++
+		if *in.Bucket != "b" || *in.Prefix != "logs/" {
+			t.Errorf("input %+v", in)
+		}
+		if calls == 1 {
+			if *in.MaxKeys != 3 {
+				t.Errorf("MaxKeys %d", *in.MaxKeys)
+			}
+			return &s3.ListObjectsV2Output{IsTruncated: ptr(true), NextContinuationToken: ptr("t"), Contents: []s3types.Object{
+				{Key: ptr("logs/a"), Size: ptr(int64(10))}, {Key: ptr("logs/b"), Size: ptr(int64(20))}}}, nil
+		}
+		if *in.ContinuationToken != "t" || *in.MaxKeys != 1 {
+			t.Errorf("page 2 input %+v", in)
+		}
+		return &s3.ListObjectsV2Output{IsTruncated: ptr(true), NextContinuationToken: ptr("u"), Contents: []s3types.Object{{Key: ptr("logs/c")}}}, nil
+	}})
+	got, err := c.ListS3Objects(ctx, "b", S3Options{Prefix: "logs/", Limit: 3})
+	if err != nil || len(got.Objects) != 3 || !got.Truncated || got.Objects[1].Size != 20 {
+		t.Errorf("got %+v %v", got, err)
+	}
+}
+
+func TestListRDSInstances(t *testing.T) {
+	calls := 0
+	c := newFake(&fake{describeDBInstances: func(in *rds.DescribeDBInstancesInput) (*rds.DescribeDBInstancesOutput, error) {
+		calls++
+		if calls == 1 {
+			return &rds.DescribeDBInstancesOutput{Marker: ptr("m"), DBInstances: []rdstypes.DBInstance{{
+				DBInstanceIdentifier: ptr("db1"), Engine: ptr("postgres"), EngineVersion: ptr("16.3"), DBInstanceClass: ptr("db.t3.micro"),
+				DBInstanceStatus: ptr("available"), MultiAZ: ptr(true), AllocatedStorage: ptr(int32(20)),
+				Endpoint: &rdstypes.Endpoint{Address: ptr("db1.x.rds.amazonaws.com"), Port: ptr(int32(5432))},
+			}}}, nil
+		}
+		if *in.Marker != "m" {
+			t.Errorf("marker %v", in.Marker)
+		}
+		return &rds.DescribeDBInstancesOutput{DBInstances: []rdstypes.DBInstance{{DBInstanceIdentifier: ptr("db2")}}}, nil
+	}})
+	got, err := c.ListRDSInstances(ctx, 0)
+	if err != nil || len(got) != 2 || got[0].Port != 5432 || !got[0].MultiAZ || got[0].StorageGB != 20 || got[1].ID != "db2" {
+		t.Errorf("got %+v %v", got, err)
+	}
+}
+
+func TestListSSMParametersNeverReturnsValues(t *testing.T) {
+	when := time.Now()
+	c := newFake(&fake{describeParameters: func(in *ssm.DescribeParametersInput) (*ssm.DescribeParametersOutput, error) {
+		f := in.ParameterFilters
+		if len(f) != 1 || *f[0].Key != "Path" || *f[0].Option != "Recursive" || f[0].Values[0] != "/app" {
+			t.Errorf("filters %+v", f)
+		}
+		if *in.MaxResults != 50 {
+			t.Errorf("MaxResults %d", *in.MaxResults)
+		}
+		return &ssm.DescribeParametersOutput{Parameters: []ssmtypes.ParameterMetadata{{
+			Name: ptr("/app/db"), Type: ssmtypes.ParameterTypeSecureString, Version: 3, Tier: ssmtypes.ParameterTierStandard, LastModifiedDate: &when,
+		}}}, nil
+	}})
+	got, err := c.ListSSMParameters(ctx, "/app", 0)
+	if err != nil || len(got) != 1 || got[0].Type != "SecureString" || got[0].Version != 3 {
+		t.Errorf("got %+v %v", got, err)
+	}
+}
+
+func TestIsAuth(t *testing.T) {
+	denied := &smithy.GenericAPIError{Code: "AccessDenied", Message: "no"}
+	if !IsAuth(denied) || !IsAuth(errors.New("failed to retrieve credentials: x")) {
+		t.Error("auth errors not detected")
+	}
+	if IsAuth(nil) || IsAuth(&smithy.GenericAPIError{Code: "Throttling"}) || IsAuth(errors.New("boom")) {
+		t.Error("false positive")
+	}
+	c := newFake(&fake{getCallerIdentity: func(*sts.GetCallerIdentityInput) (*sts.GetCallerIdentityOutput, error) { return nil, denied }})
+	if _, err := c.CallerIdentity(ctx); !IsAuth(err) {
+		t.Errorf("wrapped err not detected: %v", err)
+	}
+}
+
+func TestNewIgnoresAmbientCredentials(t *testing.T) {
+	t.Setenv("AWS_ACCESS_KEY_ID", "ENVKEY")
+	t.Setenv("AWS_SECRET_ACCESS_KEY", "ENVSECRET")
+	t.Setenv("AWS_PROFILE", "other")
+	t.Setenv("AWS_REGION", "us-east-1")
+	t.Setenv("HOME", t.TempDir())
+
+	if _, err := New(context.Background(), Options{}); !errors.Is(err, ErrNoCredentials) || !IsAuth(err) {
+		t.Fatalf("empty options: err=%v", err)
+	}
+	for _, o := range []Options{
+		{SecretAccessKey: "s", Region: "r"},
+		{AccessKeyID: "k", Region: "r"},
+		{AccessKeyID: "k", SecretAccessKey: "s"},
+	} {
+		if _, err := New(context.Background(), o); !errors.Is(err, ErrNoCredentials) {
+			t.Fatalf("%+v: err=%v", o, err)
+		}
+	}
+
+	c, err := New(context.Background(), Options{AccessKeyID: "K", SecretAccessKey: "S", Region: "ap-northeast-2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.sts == nil {
+		t.Fatal("client not built")
+	}
+}
