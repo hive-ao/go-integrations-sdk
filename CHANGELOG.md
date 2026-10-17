@@ -2,6 +2,10 @@
 
 ## 2026-10-17 (pkg/gitlab)
 
+`GetPipelineTestReportSummary` 추가 — `test_report_summary`(DB 기반) 조회. JUnit 아티팩트 만료와 무관하다. 버전 미발행.
+
+## 2026-10-17 (pkg/gitlab)
+
 `GetPipelineTestReport` 추가 — 파이프라인 JUnit 테스트 리포트(개수·test_suites) 조회. 버전 미발행(Unreleased).
 
 ## 2026-10-17 (pkg/aws)
