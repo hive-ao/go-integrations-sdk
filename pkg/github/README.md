@@ -2,7 +2,7 @@
 
 `github.com/google/go-github/v69`(공식 GitHub API 클라이언트) 위에 얇게 얹은 헬퍼 모음. 향후 go-github-cli가 사용할 저장소·이슈·PR·웹훅 API를 제공한다. `pkg/gitlab`과 마찬가지로 별도 래핑 타입을 만들지 않고 대부분 go-github의 타입(`*github.Repository`, `*github.Issue`, `*github.PullRequest` 등)을 그대로 반환한다.
 
-공개 github.com 전용이다 — GitHub Enterprise(자체 호스팅) baseURL은 지원하지 않는다.
+기본은 github.com이고, `NewClientWithBaseURL`에 baseURL을 주면 GitHub Enterprise(자체 호스팅)를 쓴다.
 
 ## 사용
 
@@ -23,7 +23,8 @@ issues, resp, err := sdkgithub.ListIssues(context.Background(), client, sdkgithu
 
 | 함수 | 설명 |
 |---|---|
-| `NewClient(token string, timeoutSeconds int) (*github.Client, error)` | go-github `*github.Client` 생성 |
+| `NewClient(token string, timeoutSeconds int) (*github.Client, error)` | go-github `*github.Client` 생성(github.com) |
+| `NewClientWithBaseURL(token string, timeoutSeconds int, baseURL string) (*github.Client, error)` | baseURL을 비우면 github.com, GHE면 `https://<host>/`(`/api/v3/` 자동 부가) |
 
 ### 저장소 (repo.go)
 
