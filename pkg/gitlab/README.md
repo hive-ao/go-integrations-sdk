@@ -192,6 +192,7 @@ MR 삭제 엔드포인트는 감싸지 않는다 — 대부분 `CloseMergeReques
 |---|---|
 | `ListProjectPipelines(client, in ListProjectPipelinesInput) ([]*gitlab.PipelineInfo, *gitlab.Response, error)` | 프로젝트 파이프라인 목록 조회(상태/브랜치/커밋/트리거 소스 필터) |
 | `GetPipeline(client, projectPath string, pipelineID int) (*gitlab.Pipeline, error)` | 파이프라인 단건 상세 조회(duration/web_url/detailed_status 포함) |
+| `GetPipelineTestReport(client, projectPath string, pipelineID int) (*gitlab.PipelineTestReport, error)` | 파이프라인 JUnit 테스트 리포트 조회(전체·성공·실패·건너뜀·오류 개수와 test_suites) |
 | `ListPipelineJobs(client, projectPath string, pipelineID int, page, perPage int) ([]*gitlab.Job, *gitlab.Response, error)` | 파이프라인 내 스테이지별 job 목록 조회 |
 | `GetJob(client, projectPath string, jobID int) (*gitlab.Job, error)` | job 단건 상세 조회(로그 URL 등) |
 | `GetJobTrace(client, projectPath string, jobID int) (string, error)` | job 실패 로그(trace) 전체 내용 조회 |

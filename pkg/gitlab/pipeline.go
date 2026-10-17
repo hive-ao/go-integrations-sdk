@@ -65,6 +65,17 @@ func GetPipeline(client *gitlab.Client, projectPath string, pipelineID int) (*gi
 	return pipeline, nil
 }
 
+// GetPipelineTestReport fetches the JUnit test report of a pipeline
+// (artifacts:reports:junit): total/success/failed/skipped/error counts and
+// the per-suite cases. A pipeline without a JUnit report yields zero counts.
+func GetPipelineTestReport(client *gitlab.Client, projectPath string, pipelineID int) (*gitlab.PipelineTestReport, error) {
+	report, _, err := client.Pipelines.GetPipelineTestReport(projectPath, pipelineID)
+	if err != nil {
+		return nil, fmt.Errorf("파이프라인 테스트 리포트를 조회할 수 없습니다 (%s #%d): %w", projectPath, pipelineID, err)
+	}
+	return report, nil
+}
+
 // ListPipelineJobs lists the jobs of the pipeline identified by pipelineID,
 // one per stage.
 func ListPipelineJobs(client *gitlab.Client, projectPath string, pipelineID int, page, perPage int) ([]*gitlab.Job, *gitlab.Response, error) {
