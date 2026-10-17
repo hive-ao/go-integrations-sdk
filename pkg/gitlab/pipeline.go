@@ -3,8 +3,10 @@
 package gitlab
 
 import (
+	"context"
 	"fmt"
 	"io"
+	"net/http"
 
 	"github.com/xanzy/go-gitlab"
 )
@@ -74,6 +76,54 @@ func GetPipelineTestReport(client *gitlab.Client, projectPath string, pipelineID
 		return nil, fmt.Errorf("파이프라인 테스트 리포트를 조회할 수 없습니다 (%s #%d): %w", projectPath, pipelineID, err)
 	}
 	return report, nil
+}
+
+// PipelineTestReportSummary is the response of
+// GET /projects/:id/pipelines/:pid/test_report_summary. go-gitlab v0.108.0 has
+// no type for it.
+type PipelineTestReportSummary struct {
+	Total      PipelineTestReportSummaryTotal   `json:"total"`
+	TestSuites []PipelineTestReportSummarySuite `json:"test_suites"`
+}
+
+// PipelineTestReportSummaryTotal holds the pipeline-wide counts.
+type PipelineTestReportSummaryTotal struct {
+	Time       float64 `json:"time"`
+	Count      int     `json:"count"`
+	Success    int     `json:"success"`
+	Failed     int     `json:"failed"`
+	Skipped    int     `json:"skipped"`
+	Error      int     `json:"error"`
+	SuiteError *string `json:"suite_error"`
+}
+
+// PipelineTestReportSummarySuite holds the counts of one test suite.
+type PipelineTestReportSummarySuite struct {
+	Name         string  `json:"name"`
+	TotalTime    float64 `json:"total_time"`
+	TotalCount   int     `json:"total_count"`
+	SuccessCount int     `json:"success_count"`
+	FailedCount  int     `json:"failed_count"`
+	SkippedCount int     `json:"skipped_count"`
+	ErrorCount   int     `json:"error_count"`
+	BuildIDs     []int   `json:"build_ids"`
+	SuiteError   *string `json:"suite_error"`
+}
+
+// GetPipelineTestReportSummary fetches the test report summary of a pipeline.
+// Unlike GetPipelineTestReport it is served from GitLab's database, so it
+// stays available after the JUnit artifacts expire.
+func GetPipelineTestReportSummary(ctx context.Context, client *gitlab.Client, projectPath string, pipelineID int) (*PipelineTestReportSummary, error) {
+	u := fmt.Sprintf("projects/%s/pipelines/%d/test_report_summary", gitlab.PathEscape(projectPath), pipelineID)
+	req, err := client.NewRequest(http.MethodGet, u, nil, []gitlab.RequestOptionFunc{gitlab.WithContext(ctx)})
+	if err != nil {
+		return nil, fmt.Errorf("파이프라인 테스트 리포트 요약을 조회할 수 없습니다 (%s #%d): %w", projectPath, pipelineID, err)
+	}
+	summary := new(PipelineTestReportSummary)
+	if _, err := client.Do(req, summary); err != nil {
+		return nil, fmt.Errorf("파이프라인 테스트 리포트 요약을 조회할 수 없습니다 (%s #%d): %w", projectPath, pipelineID, err)
+	}
+	return summary, nil
 }
 
 // ListPipelineJobs lists the jobs of the pipeline identified by pipelineID,
