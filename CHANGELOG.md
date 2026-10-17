@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-10-17 (pkg/gitlab)
+
+`GetPipelineTestReport` 추가 — 파이프라인 JUnit 테스트 리포트(개수·test_suites) 조회. 버전 미발행(Unreleased).
+
 ## 2026-10-17 (pkg/aws)
 
 `aws.New`가 정적 자격증명만 받는다(표준 체인 제거, 호환 깨짐). 상세는 `changelog/20261017.md`.
