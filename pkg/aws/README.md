@@ -1,6 +1,6 @@
 # pkg/aws
 
-**조회 전용** AWS 클라이언트. 공식 `aws-sdk-go-v2`(STS·EC2·ECS·CloudWatch Logs·S3·RDS·SSM)를 감싸며 SDK 타입은 밖으로 내지 않는다. 쓰기 호출이 없고, 비밀 값(SSM 파라미터 값, S3 객체 본문)은 읽지 않는다.
+**조회 전용** AWS 클라이언트. 공식 `aws-sdk-go-v2`(STS·EC2·ECS·CodeDeploy·CloudWatch Logs·S3·RDS·SSM)를 감싸며 SDK 타입은 밖으로 내지 않는다. 쓰기 호출이 없고, 비밀 값(SSM 파라미터 값, S3 객체 본문)은 읽지 않는다.
 
 ```go
 import "github.com/hive-ao/go-integrations-sdk/pkg/aws"
@@ -23,6 +23,7 @@ params, err := c.ListSSMParameters(ctx, "/app", 0)
 | `CallerIdentity` | STS `GetCallerIdentity` | 계정·ARN·UserID |
 | `ListEC2Instances` | EC2 `DescribeInstances` | 상태·태그(`key=value`, AND) 필터, 최근 기동 순 |
 | `ListECSServices` | ECS `ListServices`+`DescribeServices` | 원하는 수·실행 수·배포 상태·롤아웃 |
+| `ListCodeDeployDeployments` | CodeDeploy `ListDeployments`+`BatchGetDeployments` | 배포 그룹의 최근 배포(최신 순) — 상태·시각·생성 주체·리비전·오류 |
 | `ListECSTasks` | ECS `ListTasks`+`DescribeTasks` | 서비스 지정 가능. 상태·헬스·중지 사유 |
 | `TailLogs` | Logs `FilterLogEvents` | 기본 최근 15분·100줄(최대 1000). 창 안을 최대 1만 건까지 읽어 최신 `Limit`건만 남기고 `Truncated`로 알린다 |
 | `ListS3Objects` | S3 `ListObjectsV2` | 키·크기·수정 시각·스토리지 클래스. 본문은 읽지 않는다 |
@@ -31,5 +32,5 @@ params, err := c.ListSSMParameters(ctx, "/app", 0)
 
 - 목록 `limit` 기본 50·최대 500(0이면 기본값).
 - `IsAuth(err)`는 자격증명 없음·만료·AccessDenied 계열을 판별한다.
-- 필요한 IAM 권한은 위 API의 읽기 동작(`sts:GetCallerIdentity`, `ec2:DescribeInstances`, `ecs:List*`·`Describe*`, `logs:FilterLogEvents`, `s3:ListBucket`, `rds:DescribeDBInstances`, `ssm:DescribeParameters`)이다.
+- 필요한 IAM 권한은 위 API의 읽기 동작(`sts:GetCallerIdentity`, `ec2:DescribeInstances`, `ecs:List*`·`Describe*`, `codedeploy:ListDeployments`·`codedeploy:BatchGetDeployments`, `logs:FilterLogEvents`, `s3:ListBucket`, `rds:DescribeDBInstances`, `ssm:DescribeParameters`)이다.
 - 테스트는 서비스별 최소 인터페이스를 가짜로 바꿔 끼워 변환을 검증한다.

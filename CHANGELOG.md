@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-10-18 (pkg/aws)
+
+`ListCodeDeployDeployments` 추가 — CodeDeploy 배포 그룹의 최근 배포 조회. 상세는 `changelog/20261018.md`.
+
 ## 2026-10-10 (pkg/github)
 
 `NewClientWithBaseURL` 추가 — baseURL로 GitHub Enterprise 지원. 상세는 `changelog/20261010.md`.

@@ -10,6 +10,8 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs"
 	cwltypes "github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs/types"
+	"github.com/aws/aws-sdk-go-v2/service/codedeploy"
+	cdtypes "github.com/aws/aws-sdk-go-v2/service/codedeploy/types"
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
 	ec2types "github.com/aws/aws-sdk-go-v2/service/ec2/types"
 	"github.com/aws/aws-sdk-go-v2/service/ecs"
@@ -32,6 +34,8 @@ type fake struct {
 	describeServices    func(*ecs.DescribeServicesInput) (*ecs.DescribeServicesOutput, error)
 	listTasks           func(*ecs.ListTasksInput) (*ecs.ListTasksOutput, error)
 	describeTasks       func(*ecs.DescribeTasksInput) (*ecs.DescribeTasksOutput, error)
+	listDeployments     func(*codedeploy.ListDeploymentsInput) (*codedeploy.ListDeploymentsOutput, error)
+	batchGetDeployments func(*codedeploy.BatchGetDeploymentsInput) (*codedeploy.BatchGetDeploymentsOutput, error)
 	filterLogEvents     func(*cloudwatchlogs.FilterLogEventsInput) (*cloudwatchlogs.FilterLogEventsOutput, error)
 	listObjectsV2       func(*s3.ListObjectsV2Input) (*s3.ListObjectsV2Output, error)
 	describeDBInstances func(*rds.DescribeDBInstancesInput) (*rds.DescribeDBInstancesOutput, error)
@@ -56,6 +60,12 @@ func (f *fake) ListTasks(_ context.Context, in *ecs.ListTasksInput, _ ...func(*e
 func (f *fake) DescribeTasks(_ context.Context, in *ecs.DescribeTasksInput, _ ...func(*ecs.Options)) (*ecs.DescribeTasksOutput, error) {
 	return f.describeTasks(in)
 }
+func (f *fake) ListDeployments(_ context.Context, in *codedeploy.ListDeploymentsInput, _ ...func(*codedeploy.Options)) (*codedeploy.ListDeploymentsOutput, error) {
+	return f.listDeployments(in)
+}
+func (f *fake) BatchGetDeployments(_ context.Context, in *codedeploy.BatchGetDeploymentsInput, _ ...func(*codedeploy.Options)) (*codedeploy.BatchGetDeploymentsOutput, error) {
+	return f.batchGetDeployments(in)
+}
 func (f *fake) FilterLogEvents(_ context.Context, in *cloudwatchlogs.FilterLogEventsInput, _ ...func(*cloudwatchlogs.Options)) (*cloudwatchlogs.FilterLogEventsOutput, error) {
 	return f.filterLogEvents(in)
 }
@@ -70,7 +80,7 @@ func (f *fake) DescribeParameters(_ context.Context, in *ssm.DescribeParametersI
 }
 
 func newFake(f *fake) *Client {
-	return &Client{sts: f, ec2: f, ecs: f, logs: f, s3: f, rds: f, ssm: f}
+	return &Client{sts: f, ec2: f, ecs: f, codedeploy: f, logs: f, s3: f, rds: f, ssm: f}
 }
 
 var ctx = context.Background()
@@ -293,5 +303,65 @@ func TestIsAuth(t *testing.T) {
 	c := newFake(&fake{getCallerIdentity: func(*sts.GetCallerIdentityInput) (*sts.GetCallerIdentityOutput, error) { return nil, denied }})
 	if _, err := c.CallerIdentity(ctx); !IsAuth(err) {
 		t.Errorf("wrapped err not detected: %v", err)
+	}
+}
+
+func TestListCodeDeployDeployments(t *testing.T) {
+	t1, t2, t3 := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 10, 2, 0, 0, 0, 0, time.UTC), time.Date(2026, 10, 3, 0, 0, 0, 0, time.UTC)
+	calls := 0
+	c := newFake(&fake{
+		listDeployments: func(in *codedeploy.ListDeploymentsInput) (*codedeploy.ListDeploymentsOutput, error) {
+			if *in.ApplicationName != "app" || *in.DeploymentGroupName != "grp" {
+				t.Errorf("input %+v", in)
+			}
+			calls++
+			if calls == 1 {
+				return &codedeploy.ListDeploymentsOutput{Deployments: []string{"d-1", "d-2"}, NextToken: ptr("n")}, nil
+			}
+			if in.NextToken == nil || *in.NextToken != "n" {
+				t.Errorf("next token not passed")
+			}
+			return &codedeploy.ListDeploymentsOutput{Deployments: []string{"d-3"}}, nil
+		},
+		batchGetDeployments: func(in *codedeploy.BatchGetDeploymentsInput) (*codedeploy.BatchGetDeploymentsOutput, error) {
+			if len(in.DeploymentIds) != 3 {
+				t.Errorf("ids %v", in.DeploymentIds)
+			}
+			return &codedeploy.BatchGetDeploymentsOutput{DeploymentsInfo: []cdtypes.DeploymentInfo{
+				{DeploymentId: ptr("d-1"), Status: cdtypes.DeploymentStatusSucceeded, CreateTime: &t1, CompleteTime: &t1, Creator: cdtypes.DeploymentCreatorUser,
+					Revision: &cdtypes.RevisionLocation{RevisionType: cdtypes.RevisionLocationTypeS3, S3Location: &cdtypes.S3Location{Bucket: ptr("b"), Key: ptr("k.zip")}}},
+				{DeploymentId: ptr("d-3"), Status: cdtypes.DeploymentStatusFailed, CreateTime: &t3,
+					ErrorInformation: &cdtypes.ErrorInformation{Code: cdtypes.ErrorCodeHealthConstraints, Message: ptr("bad")}},
+				{DeploymentId: ptr("d-2"), Status: cdtypes.DeploymentStatusInProgress, CreateTime: &t2,
+					Revision: &cdtypes.RevisionLocation{RevisionType: cdtypes.RevisionLocationTypeGitHub, GitHubLocation: &cdtypes.GitHubLocation{Repository: ptr("o/r"), CommitId: ptr("abc")}}},
+			}}, nil
+		},
+	})
+	got, err := c.ListCodeDeployDeployments(ctx, "app", "grp", 0)
+	if err != nil || len(got) != 3 || got[0].ID != "d-3" || got[1].ID != "d-2" || got[2].ID != "d-1" {
+		t.Fatalf("got %+v %v", got, err)
+	}
+	if got[0].ErrorCode != "HEALTH_CONSTRAINTS" || got[0].ErrorMessage != "bad" || got[0].Status != "Failed" {
+		t.Errorf("error info %+v", got[0])
+	}
+	if got[1].Revision != "GitHub o/r@abc" || got[2].Revision != "S3 b/k.zip" || got[2].Creator != "user" {
+		t.Errorf("detail %+v %+v", got[1], got[2])
+	}
+}
+
+func TestListCodeDeployDeploymentsLimitAndError(t *testing.T) {
+	c := newFake(&fake{
+		listDeployments: func(*codedeploy.ListDeploymentsInput) (*codedeploy.ListDeploymentsOutput, error) {
+			return &codedeploy.ListDeploymentsOutput{Deployments: []string{"d-1", "d-2", "d-3"}, NextToken: ptr("n")}, nil
+		},
+		batchGetDeployments: func(in *codedeploy.BatchGetDeploymentsInput) (*codedeploy.BatchGetDeploymentsOutput, error) {
+			if len(in.DeploymentIds) != 2 {
+				t.Errorf("limit not applied: %v", in.DeploymentIds)
+			}
+			return nil, errors.New("boom")
+		},
+	})
+	if _, err := c.ListCodeDeployDeployments(ctx, "a", "g", 2); err == nil {
+		t.Error("expected error")
 	}
 }

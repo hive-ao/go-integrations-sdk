@@ -11,6 +11,7 @@ import (
 	awssdk "github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs"
+	"github.com/aws/aws-sdk-go-v2/service/codedeploy"
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
 	"github.com/aws/aws-sdk-go-v2/service/ecs"
 	"github.com/aws/aws-sdk-go-v2/service/rds"
@@ -33,6 +34,10 @@ type (
 		DescribeServices(context.Context, *ecs.DescribeServicesInput, ...func(*ecs.Options)) (*ecs.DescribeServicesOutput, error)
 		ListTasks(context.Context, *ecs.ListTasksInput, ...func(*ecs.Options)) (*ecs.ListTasksOutput, error)
 		DescribeTasks(context.Context, *ecs.DescribeTasksInput, ...func(*ecs.Options)) (*ecs.DescribeTasksOutput, error)
+	}
+	codedeployAPI interface {
+		ListDeployments(context.Context, *codedeploy.ListDeploymentsInput, ...func(*codedeploy.Options)) (*codedeploy.ListDeploymentsOutput, error)
+		BatchGetDeployments(context.Context, *codedeploy.BatchGetDeploymentsInput, ...func(*codedeploy.Options)) (*codedeploy.BatchGetDeploymentsOutput, error)
 	}
 	logsAPI interface {
 		FilterLogEvents(context.Context, *cloudwatchlogs.FilterLogEventsInput, ...func(*cloudwatchlogs.Options)) (*cloudwatchlogs.FilterLogEventsOutput, error)
@@ -57,18 +62,19 @@ type Options struct {
 	Region string
 }
 
-// Client is a read-only AWS client over STS, EC2, ECS, CloudWatch Logs, S3,
-// RDS and SSM. It never reads secret values (SSM parameter values, S3
+// Client is a read-only AWS client over STS, EC2, ECS, CodeDeploy, CloudWatch
+// Logs, S3, RDS and SSM. It never reads secret values (SSM parameter values, S3
 // object bodies) and provides no write call. Credentials come from the
 // standard chain and are never stored.
 type Client struct {
-	sts  stsAPI
-	ec2  ec2API
-	ecs  ecsAPI
-	logs logsAPI
-	s3   s3API
-	rds  rdsAPI
-	ssm  ssmAPI
+	sts        stsAPI
+	ec2        ec2API
+	ecs        ecsAPI
+	codedeploy codedeployAPI
+	logs       logsAPI
+	s3         s3API
+	rds        rdsAPI
+	ssm        ssmAPI
 }
 
 // New loads the AWS configuration and builds a Client. It makes no AWS call.
@@ -89,13 +95,14 @@ func New(ctx context.Context, opts Options) (*Client, error) {
 
 func newFromConfig(cfg awssdk.Config) *Client {
 	return &Client{
-		sts:  sts.NewFromConfig(cfg),
-		ec2:  ec2.NewFromConfig(cfg),
-		ecs:  ecs.NewFromConfig(cfg),
-		logs: cloudwatchlogs.NewFromConfig(cfg),
-		s3:   s3.NewFromConfig(cfg),
-		rds:  rds.NewFromConfig(cfg),
-		ssm:  ssm.NewFromConfig(cfg),
+		sts:        sts.NewFromConfig(cfg),
+		ec2:        ec2.NewFromConfig(cfg),
+		ecs:        ecs.NewFromConfig(cfg),
+		codedeploy: codedeploy.NewFromConfig(cfg),
+		logs:       cloudwatchlogs.NewFromConfig(cfg),
+		s3:         s3.NewFromConfig(cfg),
+		rds:        rds.NewFromConfig(cfg),
+		ssm:        ssm.NewFromConfig(cfg),
 	}
 }
 
