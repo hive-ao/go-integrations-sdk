@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-10-18 (pkg/aws)
+
+`ListCodeDeployDeployments` 추가 — CodeDeploy 배포 그룹의 최근 배포 조회. 상세는 `changelog/20261018.md`. 버전 미발행.
+
 ## 2026-10-17 (pkg/gitlab)
 
 `GetPipelineTestReportSummary` 추가 — `test_report_summary`(DB 기반) 조회. JUnit 아티팩트 만료와 무관하다. 버전 미발행.
