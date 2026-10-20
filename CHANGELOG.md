@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-10-20 (pkg/gitlab)
+
+`ArchiveProject`·`UnarchiveProject` 추가 — 프로젝트 아카이브/해제. 상세는 `changelog/20261020.md`. 버전 미발행.
+
 ## 2026-10-18 (pkg/aws)
 
 `ListCodeDeployDeployments` 추가 — CodeDeploy 배포 그룹의 최근 배포 조회. 상세는 `changelog/20261018.md`. 버전 미발행.
