@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-10-20 (pkg/github)
+
+`ArchiveRepo` 추가 — 저장소 아카이브(해제는 API 미지원). 상세는 `changelog/20261020.md`. 버전 미발행.
+
 ## 2026-10-20 (pkg/gitlab)
 
 `ArchiveProject`·`UnarchiveProject` 추가 — 프로젝트 아카이브/해제. 상세는 `changelog/20261020.md`. 버전 미발행.
