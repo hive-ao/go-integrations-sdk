@@ -168,6 +168,27 @@ func MoveProject(client *gitlab.Client, projectPath, targetGroup string) (*gitla
 	return project, nil
 }
 
+// ArchiveProject marks the project identified by projectPath as archived
+// (read-only). No data is removed; UnarchiveProject reverts it. The
+// response from GitLab is returned as-is, so archiving an already
+// archived project follows whatever GitLab answers.
+func ArchiveProject(client *gitlab.Client, projectPath string) (*gitlab.Project, error) {
+	project, _, err := client.Projects.ArchiveProject(projectPath)
+	if err != nil {
+		return nil, fmt.Errorf("프로젝트를 아카이브할 수 없습니다 (%s): %w", projectPath, err)
+	}
+	return project, nil
+}
+
+// UnarchiveProject reverts ArchiveProject, making the project writable again.
+func UnarchiveProject(client *gitlab.Client, projectPath string) (*gitlab.Project, error) {
+	project, _, err := client.Projects.UnarchiveProject(projectPath)
+	if err != nil {
+		return nil, fmt.Errorf("프로젝트 아카이브를 해제할 수 없습니다 (%s): %w", projectPath, err)
+	}
+	return project, nil
+}
+
 func accessLevel(enabled bool) *gitlab.AccessControlValue {
 	if enabled {
 		return gitlab.Ptr(gitlab.EnabledAccessControl)

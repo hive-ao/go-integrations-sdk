@@ -113,3 +113,14 @@ func UpdateRepo(ctx context.Context, client *github.Client, owner, repo string, 
 	}
 	return r, nil
 }
+
+// ArchiveRepo archives the repository identified by owner/repo, making it
+// read-only. Only the archived flag is sent. GitHub's API cannot unarchive;
+// that must be done in the web UI (Settings > Danger Zone).
+func ArchiveRepo(ctx context.Context, client *github.Client, owner, repo string) (*github.Repository, error) {
+	r, _, err := client.Repositories.Edit(ctx, owner, repo, &github.Repository{Archived: github.Ptr(true)})
+	if err != nil {
+		return nil, fmt.Errorf("저장소를 아카이브할 수 없습니다 (%s/%s): %w", owner, repo, err)
+	}
+	return r, nil
+}
