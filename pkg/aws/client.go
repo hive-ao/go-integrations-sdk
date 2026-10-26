@@ -12,6 +12,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs"
 	"github.com/aws/aws-sdk-go-v2/service/codedeploy"
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
+	"github.com/aws/aws-sdk-go-v2/service/ecr"
 	"github.com/aws/aws-sdk-go-v2/service/ecs"
 	"github.com/aws/aws-sdk-go-v2/service/rds"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
@@ -38,6 +39,10 @@ type (
 		ListDeployments(context.Context, *codedeploy.ListDeploymentsInput, ...func(*codedeploy.Options)) (*codedeploy.ListDeploymentsOutput, error)
 		BatchGetDeployments(context.Context, *codedeploy.BatchGetDeploymentsInput, ...func(*codedeploy.Options)) (*codedeploy.BatchGetDeploymentsOutput, error)
 	}
+	ecrAPI interface {
+		DescribeRepositories(context.Context, *ecr.DescribeRepositoriesInput, ...func(*ecr.Options)) (*ecr.DescribeRepositoriesOutput, error)
+		DescribeImages(context.Context, *ecr.DescribeImagesInput, ...func(*ecr.Options)) (*ecr.DescribeImagesOutput, error)
+	}
 	logsAPI interface {
 		FilterLogEvents(context.Context, *cloudwatchlogs.FilterLogEventsInput, ...func(*cloudwatchlogs.Options)) (*cloudwatchlogs.FilterLogEventsOutput, error)
 	}
@@ -63,8 +68,8 @@ type Options struct {
 	Region          string
 }
 
-// Client is a read-only AWS client over STS, EC2, ECS, CodeDeploy, CloudWatch
-// Logs, S3, RDS and SSM. It never reads secret values (SSM parameter values, S3
+// Client is a read-only AWS client over STS, EC2, ECS, ECR, CodeDeploy,
+// CloudWatch Logs, S3, RDS and SSM. It never reads secret values (SSM parameter values, S3
 // object bodies) and provides no write call. Credentials are the static keys
 // given to New; the environment, ~/.aws, SSO and instance roles are never
 // consulted.
@@ -72,6 +77,7 @@ type Client struct {
 	sts        stsAPI
 	ec2        ec2API
 	ecs        ecsAPI
+	ecr        ecrAPI
 	codedeploy codedeployAPI
 	logs       logsAPI
 	s3         s3API
@@ -96,6 +102,7 @@ func newFromConfig(cfg awssdk.Config) *Client {
 		sts:        sts.NewFromConfig(cfg),
 		ec2:        ec2.NewFromConfig(cfg),
 		ecs:        ecs.NewFromConfig(cfg),
+		ecr:        ecr.NewFromConfig(cfg),
 		codedeploy: codedeploy.NewFromConfig(cfg),
 		logs:       cloudwatchlogs.NewFromConfig(cfg),
 		s3:         s3.NewFromConfig(cfg),
