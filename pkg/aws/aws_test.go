@@ -14,6 +14,8 @@ import (
 	cdtypes "github.com/aws/aws-sdk-go-v2/service/codedeploy/types"
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
 	ec2types "github.com/aws/aws-sdk-go-v2/service/ec2/types"
+	"github.com/aws/aws-sdk-go-v2/service/ecr"
+	ecrtypes "github.com/aws/aws-sdk-go-v2/service/ecr/types"
 	"github.com/aws/aws-sdk-go-v2/service/ecs"
 	ecstypes "github.com/aws/aws-sdk-go-v2/service/ecs/types"
 	"github.com/aws/aws-sdk-go-v2/service/rds"
@@ -28,18 +30,20 @@ import (
 
 // fake implements every service subset; each test sets only the funcs it needs.
 type fake struct {
-	getCallerIdentity   func(*sts.GetCallerIdentityInput) (*sts.GetCallerIdentityOutput, error)
-	describeInstances   func(*ec2.DescribeInstancesInput) (*ec2.DescribeInstancesOutput, error)
-	listServices        func(*ecs.ListServicesInput) (*ecs.ListServicesOutput, error)
-	describeServices    func(*ecs.DescribeServicesInput) (*ecs.DescribeServicesOutput, error)
-	listTasks           func(*ecs.ListTasksInput) (*ecs.ListTasksOutput, error)
-	describeTasks       func(*ecs.DescribeTasksInput) (*ecs.DescribeTasksOutput, error)
-	listDeployments     func(*codedeploy.ListDeploymentsInput) (*codedeploy.ListDeploymentsOutput, error)
-	batchGetDeployments func(*codedeploy.BatchGetDeploymentsInput) (*codedeploy.BatchGetDeploymentsOutput, error)
-	filterLogEvents     func(*cloudwatchlogs.FilterLogEventsInput) (*cloudwatchlogs.FilterLogEventsOutput, error)
-	listObjectsV2       func(*s3.ListObjectsV2Input) (*s3.ListObjectsV2Output, error)
-	describeDBInstances func(*rds.DescribeDBInstancesInput) (*rds.DescribeDBInstancesOutput, error)
-	describeParameters  func(*ssm.DescribeParametersInput) (*ssm.DescribeParametersOutput, error)
+	getCallerIdentity    func(*sts.GetCallerIdentityInput) (*sts.GetCallerIdentityOutput, error)
+	describeInstances    func(*ec2.DescribeInstancesInput) (*ec2.DescribeInstancesOutput, error)
+	listServices         func(*ecs.ListServicesInput) (*ecs.ListServicesOutput, error)
+	describeServices     func(*ecs.DescribeServicesInput) (*ecs.DescribeServicesOutput, error)
+	listTasks            func(*ecs.ListTasksInput) (*ecs.ListTasksOutput, error)
+	describeTasks        func(*ecs.DescribeTasksInput) (*ecs.DescribeTasksOutput, error)
+	listDeployments      func(*codedeploy.ListDeploymentsInput) (*codedeploy.ListDeploymentsOutput, error)
+	batchGetDeployments  func(*codedeploy.BatchGetDeploymentsInput) (*codedeploy.BatchGetDeploymentsOutput, error)
+	describeRepositories func(*ecr.DescribeRepositoriesInput) (*ecr.DescribeRepositoriesOutput, error)
+	describeImages       func(*ecr.DescribeImagesInput) (*ecr.DescribeImagesOutput, error)
+	filterLogEvents      func(*cloudwatchlogs.FilterLogEventsInput) (*cloudwatchlogs.FilterLogEventsOutput, error)
+	listObjectsV2        func(*s3.ListObjectsV2Input) (*s3.ListObjectsV2Output, error)
+	describeDBInstances  func(*rds.DescribeDBInstancesInput) (*rds.DescribeDBInstancesOutput, error)
+	describeParameters   func(*ssm.DescribeParametersInput) (*ssm.DescribeParametersOutput, error)
 }
 
 func (f *fake) GetCallerIdentity(_ context.Context, in *sts.GetCallerIdentityInput, _ ...func(*sts.Options)) (*sts.GetCallerIdentityOutput, error) {
@@ -66,6 +70,12 @@ func (f *fake) ListDeployments(_ context.Context, in *codedeploy.ListDeployments
 func (f *fake) BatchGetDeployments(_ context.Context, in *codedeploy.BatchGetDeploymentsInput, _ ...func(*codedeploy.Options)) (*codedeploy.BatchGetDeploymentsOutput, error) {
 	return f.batchGetDeployments(in)
 }
+func (f *fake) DescribeRepositories(_ context.Context, in *ecr.DescribeRepositoriesInput, _ ...func(*ecr.Options)) (*ecr.DescribeRepositoriesOutput, error) {
+	return f.describeRepositories(in)
+}
+func (f *fake) DescribeImages(_ context.Context, in *ecr.DescribeImagesInput, _ ...func(*ecr.Options)) (*ecr.DescribeImagesOutput, error) {
+	return f.describeImages(in)
+}
 func (f *fake) FilterLogEvents(_ context.Context, in *cloudwatchlogs.FilterLogEventsInput, _ ...func(*cloudwatchlogs.Options)) (*cloudwatchlogs.FilterLogEventsOutput, error) {
 	return f.filterLogEvents(in)
 }
@@ -80,7 +90,7 @@ func (f *fake) DescribeParameters(_ context.Context, in *ssm.DescribeParametersI
 }
 
 func newFake(f *fake) *Client {
-	return &Client{sts: f, ec2: f, ecs: f, codedeploy: f, logs: f, s3: f, rds: f, ssm: f}
+	return &Client{sts: f, ec2: f, ecs: f, ecr: f, codedeploy: f, logs: f, s3: f, rds: f, ssm: f}
 }
 
 var ctx = context.Background()
@@ -392,5 +402,143 @@ func TestListCodeDeployDeploymentsLimitAndError(t *testing.T) {
 	})
 	if _, err := c.ListCodeDeployDeployments(ctx, "a", "g", 2); err == nil {
 		t.Error("expected error")
+	}
+}
+
+func ecrRepo(name string) ecrtypes.Repository {
+	return ecrtypes.Repository{
+		RepositoryName: ptr(name), RepositoryUri: ptr("058264221858.dkr.ecr.ap-northeast-2.amazonaws.com/" + name),
+		RepositoryArn: ptr("arn:aws:ecr:ap-northeast-2:058264221858:repository/" + name), ImageTagMutability: ecrtypes.ImageTagMutabilityMutable,
+		ImageScanningConfiguration: &ecrtypes.ImageScanningConfiguration{ScanOnPush: true},
+	}
+}
+
+func TestGetECRRepositoriesMixesMissing(t *testing.T) {
+	c := newFake(&fake{describeRepositories: func(in *ecr.DescribeRepositoriesInput) (*ecr.DescribeRepositoriesOutput, error) {
+		if len(in.RepositoryNames) != 1 {
+			t.Errorf("names must be asked one at a time: %v", in.RepositoryNames)
+		}
+		if in.RepositoryNames[0] == "gone" {
+			return nil, &smithy.GenericAPIError{Code: "RepositoryNotFoundException", Message: "no"}
+		}
+		return &ecr.DescribeRepositoriesOutput{Repositories: []ecrtypes.Repository{ecrRepo(in.RepositoryNames[0])}}, nil
+	}})
+	got, err := c.GetECRRepositories(ctx, []string{"b", "gone", "a"})
+	if err != nil || len(got) != 3 {
+		t.Fatalf("got %+v %v", got, err)
+	}
+	if got[0].Name != "b" || !got[0].Found || !got[0].ScanOnPush || got[0].TagMutability != "MUTABLE" || got[0].URI == "" {
+		t.Errorf("found entry %+v", got[0])
+	}
+	if got[1].Name != "gone" || got[1].Found || got[1].URI != "" {
+		t.Errorf("missing entry %+v", got[1])
+	}
+	if got[2].Name != "a" || !got[2].Found {
+		t.Errorf("order %+v", got[2])
+	}
+}
+
+func TestGetECRRepositoriesAuthIsError(t *testing.T) {
+	c := newFake(&fake{describeRepositories: func(*ecr.DescribeRepositoriesInput) (*ecr.DescribeRepositoriesOutput, error) {
+		return nil, &smithy.GenericAPIError{Code: "AccessDeniedException", Message: "denied"}
+	}})
+	if _, err := c.GetECRRepositories(ctx, []string{"x"}); err == nil || !IsAuth(err) {
+		t.Errorf("want auth error, got %v", err)
+	}
+}
+
+func TestListECRRepositoriesPagesSortsAndLimits(t *testing.T) {
+	calls := 0
+	c := newFake(&fake{describeRepositories: func(in *ecr.DescribeRepositoriesInput) (*ecr.DescribeRepositoriesOutput, error) {
+		if len(in.RepositoryNames) != 0 {
+			t.Errorf("names must be empty: %v", in.RepositoryNames)
+		}
+		calls++
+		if calls == 1 {
+			return &ecr.DescribeRepositoriesOutput{Repositories: []ecrtypes.Repository{ecrRepo("c"), ecrRepo("a")}, NextToken: ptr("n")}, nil
+		}
+		if in.NextToken == nil || *in.NextToken != "n" {
+			t.Errorf("next token not passed")
+		}
+		return &ecr.DescribeRepositoriesOutput{Repositories: []ecrtypes.Repository{ecrRepo("b")}}, nil
+	}})
+	got, err := c.ListECRRepositories(ctx, 2)
+	if err != nil || calls != 2 || len(got) != 2 || got[0].Name != "a" || got[1].Name != "b" || !got[0].Found {
+		t.Fatalf("got %+v calls=%d %v", got, calls, err)
+	}
+}
+
+func TestListECRRepositoriesDenied(t *testing.T) {
+	c := newFake(&fake{describeRepositories: func(*ecr.DescribeRepositoriesInput) (*ecr.DescribeRepositoriesOutput, error) {
+		return nil, &smithy.GenericAPIError{Code: "AccessDeniedException"}
+	}})
+	if _, err := c.ListECRRepositories(ctx, 0); !IsAuth(err) {
+		t.Errorf("want auth error, got %v", err)
+	}
+}
+
+func TestListECRImagesNewestFirstPagesAndLimit(t *testing.T) {
+	t1, t2, t3 := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 10, 2, 0, 0, 0, 0, time.UTC), time.Date(2026, 10, 3, 0, 0, 0, 0, time.UTC)
+	size := int64(42)
+	calls := 0
+	c := newFake(&fake{describeImages: func(in *ecr.DescribeImagesInput) (*ecr.DescribeImagesOutput, error) {
+		if *in.RepositoryName != "r" || len(in.ImageIds) != 0 {
+			t.Errorf("input %+v", in)
+		}
+		calls++
+		if calls == 1 {
+			return &ecr.DescribeImagesOutput{ImageDetails: []ecrtypes.ImageDetail{
+				{ImageDigest: ptr("sha-1"), ImageTags: []string{"v1"}, ImagePushedAt: &t1, ImageSizeInBytes: &size},
+				{ImageDigest: ptr("sha-3"), ImagePushedAt: &t3},
+			}, NextToken: ptr("n")}, nil
+		}
+		return &ecr.DescribeImagesOutput{ImageDetails: []ecrtypes.ImageDetail{
+			{ImageDigest: ptr("sha-2"), ImageTags: []string{"v2", "latest"}, ImagePushedAt: &t2, ArtifactMediaType: ptr("application/x")},
+		}}, nil
+	}})
+	got, err := c.ListECRImages(ctx, "r", "", 0)
+	if err != nil || calls != 2 || len(got) != 3 || got[0].Digest != "sha-3" || got[1].Digest != "sha-2" || got[2].Digest != "sha-1" {
+		t.Fatalf("got %+v %v", got, err)
+	}
+	if got[0].Tags == nil || len(got[0].Tags) != 0 || got[2].SizeBytes != 42 || len(got[1].Tags) != 2 {
+		t.Errorf("detail %+v", got)
+	}
+	calls = 0
+	got, err = c.ListECRImages(ctx, "r", "", 2)
+	if err != nil || len(got) != 2 || got[1].Digest != "sha-2" {
+		t.Errorf("limit not applied after sort: %+v %v", got, err)
+	}
+}
+
+func TestListECRImagesTag(t *testing.T) {
+	c := newFake(&fake{describeImages: func(in *ecr.DescribeImagesInput) (*ecr.DescribeImagesOutput, error) {
+		if len(in.ImageIds) != 1 || *in.ImageIds[0].ImageTag != "nope" {
+			t.Errorf("image ids %+v", in.ImageIds)
+		}
+		return nil, &smithy.GenericAPIError{Code: "ImageNotFoundException"}
+	}})
+	got, err := c.ListECRImages(ctx, "r", "nope", 0)
+	if err != nil || got == nil || len(got) != 0 {
+		t.Errorf("missing tag must be an empty result: %+v %v", got, err)
+	}
+}
+
+func TestListECRImagesMissingRepo(t *testing.T) {
+	c := newFake(&fake{describeImages: func(*ecr.DescribeImagesInput) (*ecr.DescribeImagesOutput, error) {
+		return nil, &smithy.GenericAPIError{Code: "RepositoryNotFoundException"}
+	}})
+	for _, tag := range []string{"", "v1"} {
+		if _, err := c.ListECRImages(ctx, "gone", tag, 0); !IsNotFound(err) {
+			t.Errorf("tag %q: want IsNotFound, got %v", tag, err)
+		}
+	}
+}
+
+func TestIsNotFound(t *testing.T) {
+	if !IsNotFound(&smithy.GenericAPIError{Code: "RepositoryNotFoundException"}) || !IsNotFound(&smithy.GenericAPIError{Code: "ImageNotFoundException"}) {
+		t.Error("not-found codes missed")
+	}
+	if IsNotFound(nil) || IsNotFound(errors.New("boom")) || IsNotFound(&smithy.GenericAPIError{Code: "AccessDenied"}) {
+		t.Error("false positive")
 	}
 }
