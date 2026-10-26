@@ -1,6 +1,6 @@
 # pkg/aws
 
-**조회 전용** AWS 클라이언트. 공식 `aws-sdk-go-v2`(STS·EC2·ECS·CodeDeploy·CloudWatch Logs·S3·RDS·SSM)를 감싸며 SDK 타입은 밖으로 내지 않는다. 쓰기 호출이 없고, 비밀 값(SSM 파라미터 값, S3 객체 본문)은 읽지 않는다.
+**조회 전용** AWS 클라이언트. 공식 `aws-sdk-go-v2`(STS·EC2·ECS·ECR·CodeDeploy·CloudWatch Logs·S3·RDS·SSM)를 감싸며 SDK 타입은 밖으로 내지 않는다. 쓰기 호출이 없고, 비밀 값(SSM 파라미터 값, S3 객체 본문)은 읽지 않는다.
 
 ```go
 import "github.com/hive-ao/go-integrations-sdk/pkg/aws"
@@ -13,6 +13,8 @@ svcs, err := c.ListECSServices(ctx, "my-cluster", 0)
 tasks, err := c.ListECSTasks(ctx, "my-cluster", "my-service", 0)
 logs, err := c.TailLogs(ctx, "/ecs/app", aws.LogsOptions{Since: 30 * time.Minute, Filter: "ERROR", Limit: 50})
 objs, err := c.ListS3Objects(ctx, "my-bucket", aws.S3Options{Prefix: "logs/"})
+repos, err := c.GetECRRepositories(ctx, []string{"frefins/backend-total"}) // 없는 리포는 Found:false
+imgs, err := c.ListECRImages(ctx, "frefins/backend-total", "", 10)
 dbs, err := c.ListRDSInstances(ctx, 0)
 params, err := c.ListSSMParameters(ctx, "/app", 0)
 ```
@@ -25,12 +27,16 @@ params, err := c.ListSSMParameters(ctx, "/app", 0)
 | `ListECSServices` | ECS `ListServices`+`DescribeServices` | 원하는 수·실행 수·배포 상태·롤아웃 |
 | `ListECSTasks` | ECS `ListTasks`+`DescribeTasks` | 서비스 지정 가능. 상태·헬스·중지 사유 |
 | `ListCodeDeployDeployments` | CodeDeploy `ListDeployments`+`BatchGetDeployments` | 배포 그룹의 최근 배포(최신 순) — 상태·시각·생성 주체·리비전·오류 |
+| `ListECRRepositories` | ECR `DescribeRepositories` | 이름 없는 전체 목록(이름 순, 기본 100·최대 1000). 리포 ARN으로 좁힌 권한이면 거부되어 `IsAuth`가 참 |
+| `GetECRRepositories` | ECR `DescribeRepositories` | 이름마다 한 번씩 조회, 입력 순서대로. 없는 리포는 오류가 아니라 `Found:false` 항목. 권한 거부는 오류 |
+| `ListECRImages` | ECR `DescribeImages` | 태그·digest·push 시각·크기, push 최신 순(전부 읽고 정렬 뒤 limit, 기본 20·최대 1000). `tag` 지정 시 없는 태그는 빈 결과, 없는 리포는 오류(`IsNotFound` 참) |
 | `TailLogs` | Logs `FilterLogEvents` | 기본 최근 15분·100줄(최대 1000). 창 안을 최대 1만 건까지 읽어 최신 `Limit`건만 남기고 `Truncated`로 알린다 |
 | `ListS3Objects` | S3 `ListObjectsV2` | 키·크기·수정 시각·스토리지 클래스. 본문은 읽지 않는다 |
 | `ListRDSInstances` | RDS `DescribeDBInstances` | 엔진·클래스·상태·엔드포인트 |
 | `ListSSMParameters` | SSM `DescribeParameters` | 이름·타입·버전·수정 시각만. 경로 아래를 재귀 조회. `GetParameter`는 호출하지 않는다 |
 
 - 목록 `limit` 기본 50·최대 500(0이면 기본값).
+- `IsNotFound(err)`는 ECR `RepositoryNotFoundException`·`ImageNotFoundException`을 판별한다.
 - `IsAuth(err)`는 `ErrNoCredentials`·만료·AccessDenied 계열을 판별한다.
-- 필요한 IAM 권한은 위 API의 읽기 동작(`sts:GetCallerIdentity`, `ec2:DescribeInstances`, `ecs:List*`·`Describe*`, `codedeploy:ListDeployments`·`codedeploy:BatchGetDeployments`, `logs:FilterLogEvents`, `s3:ListBucket`, `rds:DescribeDBInstances`, `ssm:DescribeParameters`)이다.
+- 필요한 IAM 권한은 위 API의 읽기 동작(`sts:GetCallerIdentity`, `ec2:DescribeInstances`, `ecs:List*`·`Describe*`, `ecr:DescribeRepositories`·`ecr:DescribeImages`, `codedeploy:ListDeployments`·`codedeploy:BatchGetDeployments`, `logs:FilterLogEvents`, `s3:ListBucket`, `rds:DescribeDBInstances`, `ssm:DescribeParameters`)이다.
 - 테스트는 서비스별 최소 인터페이스를 가짜로 바꿔 끼워 변환을 검증한다.
