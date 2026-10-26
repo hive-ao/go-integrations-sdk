@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-10-26 (pkg/aws)
+
+ECR 조회 추가 — `ListECRRepositories`·`GetECRRepositories`·`ListECRImages`·`IsNotFound`. 상세는 `changelog/20261026.md`. 버전 미발행.
+
 ## 2026-10-20 (pkg/github)
 
 `ArchiveRepo` 추가 — 저장소 아카이브(해제는 API 미지원). 상세는 `changelog/20261020.md`. 버전 미발행.
