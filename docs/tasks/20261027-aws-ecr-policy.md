@@ -49,6 +49,6 @@ terraform-ephemeral-env 임시 환경은 개발 계정 058264221858의 ECR 이�
 ## 남은 것
 
 - [x] 구현·테스트 커밋(작업자) — 3b0dcff
-- [ ] PR → 머지 → `pkg/aws/v0.5.0` 태그(사람 결정)
+- [x] PR → 머지 → `pkg/aws/v0.5.0` 태그 — PR #15, 659a4f1
 - [ ] 실계정에서 프로필 `frefins`(`USER-AN2-FRF-DEV-CODEDEPLOY-READONLY`)에 `ecr:GetRepositoryPolicy` 권한이 있는지 — SDK 작업을 막지 않는다. 없으면 IAM 추가는 사람 몫(소비자 `go-aws-cli` 쪽에서 실행할 때 드러난다)
 - [x] `docs/design.md` pkg/aws 행 현행화(계획자, 완료 뒤)
