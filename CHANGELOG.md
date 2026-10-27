@@ -2,6 +2,10 @@
 
 ## 2026-10-27 (pkg/aws)
 
+Secrets Manager 조회 추가 — `ListSecrets`·`GetSecretValue`, `IsNotFound`가 `ResourceNotFoundException`도 판별. 상세는 `changelog/20261027.md`. 버전 미발행.
+
+## 2026-10-27 (pkg/aws)
+
 `GetECRRepositoryPolicy` 추가 — ECR 리포 정책 JSON 조회. 상세는 `changelog/20261027.md`. 버전 미발행.
 
 ## 2026-10-26 (pkg/aws)
