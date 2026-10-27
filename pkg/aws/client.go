@@ -16,6 +16,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/ecs"
 	"github.com/aws/aws-sdk-go-v2/service/rds"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
 	"github.com/aws/aws-sdk-go-v2/service/sts"
 	"github.com/aws/smithy-go"
@@ -56,6 +57,10 @@ type (
 	ssmAPI interface {
 		DescribeParameters(context.Context, *ssm.DescribeParametersInput, ...func(*ssm.Options)) (*ssm.DescribeParametersOutput, error)
 	}
+	secretsmanagerAPI interface {
+		ListSecrets(context.Context, *secretsmanager.ListSecretsInput, ...func(*secretsmanager.Options)) (*secretsmanager.ListSecretsOutput, error)
+		GetSecretValue(context.Context, *secretsmanager.GetSecretValueInput, ...func(*secretsmanager.Options)) (*secretsmanager.GetSecretValueOutput, error)
+	}
 )
 
 // ErrNoCredentials is returned by New when the access key, secret key or
@@ -70,20 +75,22 @@ type Options struct {
 }
 
 // Client is a read-only AWS client over STS, EC2, ECS, ECR, CodeDeploy,
-// CloudWatch Logs, S3, RDS and SSM. It never reads secret values (SSM parameter values, S3
-// object bodies) and provides no write call. Credentials are the static keys
+// CloudWatch Logs, S3, RDS, SSM and Secrets Manager. It reads a secret value
+// only through an explicit GetSecretValue call (never SSM parameter values or
+// S3 object bodies) and provides no write call. Credentials are the static keys
 // given to New; the environment, ~/.aws, SSO and instance roles are never
 // consulted.
 type Client struct {
-	sts        stsAPI
-	ec2        ec2API
-	ecs        ecsAPI
-	ecr        ecrAPI
-	codedeploy codedeployAPI
-	logs       logsAPI
-	s3         s3API
-	rds        rdsAPI
-	ssm        ssmAPI
+	sts            stsAPI
+	ec2            ec2API
+	ecs            ecsAPI
+	ecr            ecrAPI
+	codedeploy     codedeployAPI
+	logs           logsAPI
+	s3             s3API
+	rds            rdsAPI
+	ssm            ssmAPI
+	secretsmanager secretsmanagerAPI
 }
 
 // New builds a Client from static credentials. It makes no AWS call. A
@@ -100,15 +107,16 @@ func New(_ context.Context, opts Options) (*Client, error) {
 
 func newFromConfig(cfg awssdk.Config) *Client {
 	return &Client{
-		sts:        sts.NewFromConfig(cfg),
-		ec2:        ec2.NewFromConfig(cfg),
-		ecs:        ecs.NewFromConfig(cfg),
-		ecr:        ecr.NewFromConfig(cfg),
-		codedeploy: codedeploy.NewFromConfig(cfg),
-		logs:       cloudwatchlogs.NewFromConfig(cfg),
-		s3:         s3.NewFromConfig(cfg),
-		rds:        rds.NewFromConfig(cfg),
-		ssm:        ssm.NewFromConfig(cfg),
+		sts:            sts.NewFromConfig(cfg),
+		ec2:            ec2.NewFromConfig(cfg),
+		ecs:            ecs.NewFromConfig(cfg),
+		ecr:            ecr.NewFromConfig(cfg),
+		codedeploy:     codedeploy.NewFromConfig(cfg),
+		logs:           cloudwatchlogs.NewFromConfig(cfg),
+		s3:             s3.NewFromConfig(cfg),
+		rds:            rds.NewFromConfig(cfg),
+		ssm:            ssm.NewFromConfig(cfg),
+		secretsmanager: secretsmanager.NewFromConfig(cfg),
 	}
 }
 

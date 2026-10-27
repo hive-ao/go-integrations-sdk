@@ -46,14 +46,15 @@ type ECRRepositoryPolicy struct {
 }
 
 // IsNotFound reports whether err is ECR's RepositoryNotFoundException or
-// ImageNotFoundException.
+// ImageNotFoundException, or a ResourceNotFoundException (Secrets Manager,
+// CloudWatch Logs and others).
 func IsNotFound(err error) bool {
 	var ae smithy.APIError
 	if !errors.As(err, &ae) {
 		return false
 	}
 	switch ae.ErrorCode() {
-	case "RepositoryNotFoundException", "ImageNotFoundException":
+	case "RepositoryNotFoundException", "ImageNotFoundException", "ResourceNotFoundException":
 		return true
 	}
 	return false
