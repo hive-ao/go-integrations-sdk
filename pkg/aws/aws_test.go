@@ -40,6 +40,7 @@ type fake struct {
 	batchGetDeployments  func(*codedeploy.BatchGetDeploymentsInput) (*codedeploy.BatchGetDeploymentsOutput, error)
 	describeRepositories func(*ecr.DescribeRepositoriesInput) (*ecr.DescribeRepositoriesOutput, error)
 	describeImages       func(*ecr.DescribeImagesInput) (*ecr.DescribeImagesOutput, error)
+	getRepositoryPolicy  func(*ecr.GetRepositoryPolicyInput) (*ecr.GetRepositoryPolicyOutput, error)
 	filterLogEvents      func(*cloudwatchlogs.FilterLogEventsInput) (*cloudwatchlogs.FilterLogEventsOutput, error)
 	listObjectsV2        func(*s3.ListObjectsV2Input) (*s3.ListObjectsV2Output, error)
 	describeDBInstances  func(*rds.DescribeDBInstancesInput) (*rds.DescribeDBInstancesOutput, error)
@@ -75,6 +76,9 @@ func (f *fake) DescribeRepositories(_ context.Context, in *ecr.DescribeRepositor
 }
 func (f *fake) DescribeImages(_ context.Context, in *ecr.DescribeImagesInput, _ ...func(*ecr.Options)) (*ecr.DescribeImagesOutput, error) {
 	return f.describeImages(in)
+}
+func (f *fake) GetRepositoryPolicy(_ context.Context, in *ecr.GetRepositoryPolicyInput, _ ...func(*ecr.Options)) (*ecr.GetRepositoryPolicyOutput, error) {
+	return f.getRepositoryPolicy(in)
 }
 func (f *fake) FilterLogEvents(_ context.Context, in *cloudwatchlogs.FilterLogEventsInput, _ ...func(*cloudwatchlogs.Options)) (*cloudwatchlogs.FilterLogEventsOutput, error) {
 	return f.filterLogEvents(in)
@@ -540,5 +544,45 @@ func TestIsNotFound(t *testing.T) {
 	}
 	if IsNotFound(nil) || IsNotFound(errors.New("boom")) || IsNotFound(&smithy.GenericAPIError{Code: "AccessDenied"}) {
 		t.Error("false positive")
+	}
+}
+
+func TestGetECRRepositoryPolicy(t *testing.T) {
+	const text = `{"Version":"2012-10-17",  "Statement":[]}`
+	var gotIn *ecr.GetRepositoryPolicyInput
+	c := newFake(&fake{getRepositoryPolicy: func(in *ecr.GetRepositoryPolicyInput) (*ecr.GetRepositoryPolicyOutput, error) {
+		gotIn = in
+		return &ecr.GetRepositoryPolicyOutput{RegistryId: ptr("058264221858"), RepositoryName: in.RepositoryName, PolicyText: ptr(text)}, nil
+	}})
+	got, err := c.GetECRRepositoryPolicy(ctx, "frefins/backend-total", "")
+	if err != nil || !got.Found || got.Text != text || got.RegistryID != "058264221858" || got.Repository != "frefins/backend-total" {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+	if gotIn.RegistryId != nil {
+		t.Errorf("empty registryID must not be sent, got %q", *gotIn.RegistryId)
+	}
+	if _, err := c.GetECRRepositoryPolicy(ctx, "r", "111122223333"); err != nil || gotIn.RegistryId == nil || *gotIn.RegistryId != "111122223333" {
+		t.Errorf("registryID not passed: %+v, %v", gotIn, err)
+	}
+}
+
+func TestGetECRRepositoryPolicyNoPolicy(t *testing.T) {
+	c := newFake(&fake{getRepositoryPolicy: func(*ecr.GetRepositoryPolicyInput) (*ecr.GetRepositoryPolicyOutput, error) {
+		return nil, &smithy.GenericAPIError{Code: "RepositoryPolicyNotFoundException", Message: "none"}
+	}})
+	got, err := c.GetECRRepositoryPolicy(ctx, "r", "")
+	if err != nil || got.Found || got.Text != "" || got.Repository != "r" {
+		t.Errorf("got %+v, %v", got, err)
+	}
+}
+
+func TestGetECRRepositoryPolicyErrors(t *testing.T) {
+	for code, check := range map[string]func(error) bool{"RepositoryNotFoundException": IsNotFound, "AccessDeniedException": IsAuth} {
+		c := newFake(&fake{getRepositoryPolicy: func(*ecr.GetRepositoryPolicyInput) (*ecr.GetRepositoryPolicyOutput, error) {
+			return nil, &smithy.GenericAPIError{Code: code, Message: "x"}
+		}})
+		if _, err := c.GetECRRepositoryPolicy(ctx, "r", ""); err == nil || !check(err) {
+			t.Errorf("%s: want matching error, got %v", code, err)
+		}
 	}
 }
