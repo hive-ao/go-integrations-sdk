@@ -5,6 +5,8 @@ package aws
 import (
 	"context"
 	"errors"
+	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -22,6 +24,8 @@ import (
 	rdstypes "github.com/aws/aws-sdk-go-v2/service/rds/types"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
+	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
+	smtypes "github.com/aws/aws-sdk-go-v2/service/secretsmanager/types"
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
 	ssmtypes "github.com/aws/aws-sdk-go-v2/service/ssm/types"
 	"github.com/aws/aws-sdk-go-v2/service/sts"
@@ -45,6 +49,8 @@ type fake struct {
 	listObjectsV2        func(*s3.ListObjectsV2Input) (*s3.ListObjectsV2Output, error)
 	describeDBInstances  func(*rds.DescribeDBInstancesInput) (*rds.DescribeDBInstancesOutput, error)
 	describeParameters   func(*ssm.DescribeParametersInput) (*ssm.DescribeParametersOutput, error)
+	listSecrets          func(*secretsmanager.ListSecretsInput) (*secretsmanager.ListSecretsOutput, error)
+	getSecretValue       func(*secretsmanager.GetSecretValueInput) (*secretsmanager.GetSecretValueOutput, error)
 }
 
 func (f *fake) GetCallerIdentity(_ context.Context, in *sts.GetCallerIdentityInput, _ ...func(*sts.Options)) (*sts.GetCallerIdentityOutput, error) {
@@ -93,8 +99,15 @@ func (f *fake) DescribeParameters(_ context.Context, in *ssm.DescribeParametersI
 	return f.describeParameters(in)
 }
 
+func (f *fake) ListSecrets(_ context.Context, in *secretsmanager.ListSecretsInput, _ ...func(*secretsmanager.Options)) (*secretsmanager.ListSecretsOutput, error) {
+	return f.listSecrets(in)
+}
+func (f *fake) GetSecretValue(_ context.Context, in *secretsmanager.GetSecretValueInput, _ ...func(*secretsmanager.Options)) (*secretsmanager.GetSecretValueOutput, error) {
+	return f.getSecretValue(in)
+}
+
 func newFake(f *fake) *Client {
-	return &Client{sts: f, ec2: f, ecs: f, ecr: f, codedeploy: f, logs: f, s3: f, rds: f, ssm: f}
+	return &Client{sts: f, ec2: f, ecs: f, ecr: f, codedeploy: f, logs: f, s3: f, rds: f, ssm: f, secretsmanager: f}
 }
 
 var ctx = context.Background()
@@ -584,5 +597,114 @@ func TestGetECRRepositoryPolicyErrors(t *testing.T) {
 		if _, err := c.GetECRRepositoryPolicy(ctx, "r", ""); err == nil || !check(err) {
 			t.Errorf("%s: want matching error, got %v", code, err)
 		}
+	}
+}
+
+func TestListSecrets(t *testing.T) {
+	when := time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)
+	calls := 0
+	c := newFake(&fake{listSecrets: func(in *secretsmanager.ListSecretsInput) (*secretsmanager.ListSecretsOutput, error) {
+		calls++
+		if calls == 1 {
+			f := in.Filters
+			if len(f) != 1 || f[0].Key != smtypes.FilterNameStringTypeName || f[0].Values[0] != "abfi/" || *in.MaxResults != 2 {
+				t.Errorf("input %+v", in)
+			}
+			return &secretsmanager.ListSecretsOutput{NextToken: ptr("n"), SecretList: []smtypes.SecretListEntry{
+				{Name: ptr("abfi/dev/application"), ARN: ptr("arn:1"), Description: ptr("d"), LastChangedDate: &when},
+			}}, nil
+		}
+		if in.NextToken == nil || *in.NextToken != "n" {
+			t.Errorf("next token not passed")
+		}
+		return &secretsmanager.ListSecretsOutput{SecretList: []smtypes.SecretListEntry{
+			{Name: ptr("abfi/dev/b"), LastAccessedDate: &when}, {Name: ptr("abfi/dev/c")},
+		}}, nil
+	}})
+	got, err := c.ListSecrets(ctx, SecretsOptions{Prefix: "abfi/", Limit: 2})
+	if err != nil || len(got) != 2 || calls != 2 {
+		t.Fatalf("got %+v calls %d %v", got, calls, err)
+	}
+	if got[0].Name != "abfi/dev/application" || !got[0].LastChanged.Equal(when) || !got[0].LastAccessed.IsZero() || got[1].LastAccessed.IsZero() {
+		t.Errorf("fields %+v", got)
+	}
+}
+
+func TestListSecretsNoPrefixNoFilter(t *testing.T) {
+	c := newFake(&fake{listSecrets: func(in *secretsmanager.ListSecretsInput) (*secretsmanager.ListSecretsOutput, error) {
+		if in.Filters != nil || *in.MaxResults != 50 {
+			t.Errorf("input %+v", in)
+		}
+		return &secretsmanager.ListSecretsOutput{}, nil
+	}})
+	if got, err := c.ListSecrets(ctx, SecretsOptions{}); err != nil || got == nil || len(got) != 0 {
+		t.Errorf("got %+v %v", got, err)
+	}
+}
+
+func TestGetSecretValue(t *testing.T) {
+	const raw = `{"DOORAY_MESSENGER_CREDENTIAL":"s3cr3t"}`
+	when := time.Now()
+	c := newFake(&fake{getSecretValue: func(in *secretsmanager.GetSecretValueInput) (*secretsmanager.GetSecretValueOutput, error) {
+		if *in.SecretId != "abfi/dev/application" || in.VersionStage != nil {
+			t.Errorf("input %+v", in)
+		}
+		return &secretsmanager.GetSecretValueOutput{
+			Name: ptr("abfi/dev/application"), ARN: ptr("arn:1"), VersionId: ptr("v1"),
+			VersionStages: []string{"AWSCURRENT"}, CreatedDate: &when, SecretString: ptr(raw),
+		}, nil
+	}})
+	got, err := c.GetSecretValue(ctx, "abfi/dev/application", "")
+	if err != nil || got.SecretString != raw || got.Binary || got.VersionID != "v1" || got.VersionStages[0] != "AWSCURRENT" {
+		t.Errorf("got %+v %v", got, err)
+	}
+}
+
+func TestGetSecretValueVersionStage(t *testing.T) {
+	c := newFake(&fake{getSecretValue: func(in *secretsmanager.GetSecretValueInput) (*secretsmanager.GetSecretValueOutput, error) {
+		if in.VersionStage == nil || *in.VersionStage != "AWSPREVIOUS" {
+			t.Errorf("stage %v", in.VersionStage)
+		}
+		return &secretsmanager.GetSecretValueOutput{SecretString: ptr("x")}, nil
+	}})
+	if _, err := c.GetSecretValue(ctx, "s", "AWSPREVIOUS"); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestGetSecretValueBinaryOnly(t *testing.T) {
+	c := newFake(&fake{getSecretValue: func(*secretsmanager.GetSecretValueInput) (*secretsmanager.GetSecretValueOutput, error) {
+		return &secretsmanager.GetSecretValueOutput{Name: ptr("bin"), SecretBinary: []byte{1, 2}}, nil
+	}})
+	got, err := c.GetSecretValue(ctx, "bin", "")
+	if err != nil || !got.Binary || got.SecretString != "" || got.Name != "bin" {
+		t.Errorf("got %+v %v", got, err)
+	}
+}
+
+func TestGetSecretValueErrors(t *testing.T) {
+	const secret = "s3cr3t"
+	notFound := &smithy.GenericAPIError{Code: "ResourceNotFoundException", Message: "Secrets Manager can't find the specified secret."}
+	denied := &smithy.GenericAPIError{Code: "AccessDeniedException", Message: "no"}
+	var next error = notFound
+	c := newFake(&fake{getSecretValue: func(*secretsmanager.GetSecretValueInput) (*secretsmanager.GetSecretValueOutput, error) {
+		return nil, next
+	}})
+	_, err := c.GetSecretValue(ctx, "missing", "")
+	if err == nil || !IsNotFound(err) || IsAuth(err) {
+		t.Errorf("not found: %v", err)
+	}
+	if strings.Contains(err.Error(), secret) {
+		t.Error("error leaks value")
+	}
+	next = denied
+	if _, err = c.GetSecretValue(ctx, "x", ""); !IsAuth(err) || IsNotFound(err) {
+		t.Errorf("denied: %v", err)
+	}
+}
+
+func TestSecretMetadataHasNoValueField(t *testing.T) {
+	if _, ok := reflect.TypeOf(Secret{}).FieldByNameFunc(func(n string) bool { return strings.Contains(n, "Value") || n == "SecretString" }); ok {
+		t.Error("Secret must not carry a value")
 	}
 }
