@@ -59,7 +59,7 @@ abfi-simulator 계획자가 dev 계정 시크릿 `abfi/dev/application`의 키 `
 
 ## 남은 것
 
-- [ ] 구현·테스트 커밋(작업자)
+- [x] 구현·테스트 커밋(작업자) — c94091b (secretsmanager v1.44.0, 코어 SDK 버전 유지)
 - [ ] PR → 머지 → `pkg/aws/v0.6.0` 태그(사람 결정) → go-aws-cli 할일 스레드에 태그 이름 전달(계획자)
-- [ ] `docs/design.md` pkg/aws 행 현행화 — 원칙 문장 포함(계획자, 완료 뒤)
+- [x] `docs/design.md` pkg/aws 행 현행화 — 원칙 문장 포함(계획자)
 - [ ] 실계정 프로필에 `secretsmanager:GetSecretValue`(+`kms:Decrypt`) 권한이 있는지 — SDK 작업을 막지 않는다. 소비자 실행 때 드러나며 IAM 추가는 사람 몫
