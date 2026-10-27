@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-10-27 (pkg/aws)
+
+`GetECRRepositoryPolicy` 추가 — ECR 리포 정책 JSON 조회. 상세는 `changelog/20261027.md`. 버전 미발행.
+
 ## 2026-10-26 (pkg/aws)
 
 ECR 조회 추가 — `ListECRRepositories`·`GetECRRepositories`·`ListECRImages`·`IsNotFound`. 상세는 `changelog/20261026.md`. 버전 미발행.

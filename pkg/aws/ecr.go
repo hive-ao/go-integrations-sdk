@@ -35,6 +35,16 @@ type ECRImage struct {
 	LastPulledAt *time.Time `json:"lastPulledAt,omitempty"`
 }
 
+// ECRRepositoryPolicy is the resource policy of one repository. Text is the
+// policy JSON exactly as ECR returned it. Found is false when the repository
+// has no policy; then only Repository and the requested RegistryID are set.
+type ECRRepositoryPolicy struct {
+	Repository string `json:"repository"`
+	RegistryID string `json:"registryId,omitempty"`
+	Text       string `json:"text,omitempty"`
+	Found      bool   `json:"found"`
+}
+
 // IsNotFound reports whether err is ECR's RepositoryNotFoundException or
 // ImageNotFoundException.
 func IsNotFound(err error) bool {
@@ -152,6 +162,32 @@ func (c *Client) ListECRImages(ctx context.Context, repo, tag string, limit int)
 		out = out[:limit]
 	}
 	return out, nil
+}
+
+// GetECRRepositoryPolicy reads the resource policy of one repository (ECR
+// GetRepositoryPolicy). An empty registryID means the default registry (the
+// credential's account). A repository without a policy is not an error: Found
+// is false. A missing repository is an error for which IsNotFound is true.
+func (c *Client) GetECRRepositoryPolicy(ctx context.Context, repo, registryID string) (ECRRepositoryPolicy, error) {
+	in := &ecr.GetRepositoryPolicyInput{RepositoryName: &repo}
+	if registryID != "" {
+		in.RegistryId = &registryID
+	}
+	resp, err := c.ecr.GetRepositoryPolicy(ctx, in)
+	if err != nil {
+		if isPolicyNotFound(err) {
+			return ECRRepositoryPolicy{Repository: repo, RegistryID: registryID}, nil
+		}
+		return ECRRepositoryPolicy{}, fmt.Errorf("ecr GetRepositoryPolicy %s: %w", repo, err)
+	}
+	return ECRRepositoryPolicy{
+		Repository: repo, RegistryID: str(resp.RegistryId), Text: str(resp.PolicyText), Found: true,
+	}, nil
+}
+
+func isPolicyNotFound(err error) bool {
+	var ae smithy.APIError
+	return errors.As(err, &ae) && ae.ErrorCode() == "RepositoryPolicyNotFoundException"
 }
 
 func isImageNotFound(err error) bool {
