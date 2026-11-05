@@ -43,6 +43,6 @@ CLI가 위키 페이지를 쓰며 참조자를 못 채우는 이유는 SDK에 �
 ## 남은 것
 
 - [x] 구현·테스트 커밋(작업자) — `#bc8cea37` 4ffca81
-- [ ] PR → 머지 → `pkg/dooray/v0.9.0` 태그 → CLI 할일 스레드에 태그 이름 전달(계획자) — 사람 허락 받음(2026-11-05 결정 답 「한다」): `#bc8cea37` 완료·검토 뒤 계획자가 바로 실행
+- [x] PR #17 머지(8cd4664) → `pkg/dooray/v0.9.0` 태그 → CLI `#7a4118e8`·MCP `#eca764e8` 스레드에 전달
 - [x] `docs/design.md` pkg/dooray 행 — 위키를 이미 포괄해 고칠 것 없음
 - [ ] PUT 페이지 수정에서 `referrers`를 빼면 기존 참조자가 유지되는지 — CLI 할일이 테스트 페이지(https://frefins.dooray.com/project/pages/4458894728693637997)에서 잰다. 지워지면 `UpdateWikiPage`가 참조자를 날리는 결함이므로 SDK 후속 할일로 연다
