@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-05 (pkg/slack)
+
+스레드 읽기 지원 — `Message.ReplyCount`·`LatestReply`, 기간·커서 단위 조회 `ListMessagesPage`, 부모 + 최근 N개 답글 `ListThreadRepliesLatest`, 채널 이름 조회 `FindChannelByName`·`ErrChannelNotFound`. 기존 함수 시그니처는 그대로다. 상세는 `changelog/20261105.md`. 버전 미발행(다음 태그 후보 `pkg/slack/v0.3.0`).
+
 ## 2026-11-05 (pkg/dooray)
 
 위키 페이지 참조자 지원 — `CreateWikiPage` 가변 인자 `referrerIDs`, `SetWikiPageReferrers` 추가, `WikiPageDetail.Referrers`. 상세는 `changelog/20261105.md`. 버전 미발행.
