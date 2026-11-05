@@ -96,9 +96,10 @@ Dooray REST API에는 업무 삭제 엔드포인트가 없다(완료 처리만 �
 |---|---|
 | `FetchWikiHomePageID(wikiID string) (string, error)` | 위키 홈(최상위) 페이지 ID 조회 |
 | `ListWikiPages(wikiID, parentPageID string) ([]WikiPageSummary, error)` | 페이지 목록 조회(`parentPageID` 생략 시 최상위) |
-| `GetWikiPage(pageID string) (*WikiPageDetail, error)` | 페이지 상세 조회 — `pageID`만으로 조회 가능(`wikiID` 불필요) |
-| `CreateWikiPage(wikiID, parentPageID, subject, body string) (string, error)` | 페이지 등록 |
-| `UpdateWikiPage(wikiID, pageID, subject, body string) error` | 페이지 수정 |
+| `GetWikiPage(pageID string) (*WikiPageDetail, error)` | 페이지 상세 조회 — `pageID`만으로 조회 가능(`wikiID` 불필요), `Referrers`에 참조자 organizationMemberId |
+| `CreateWikiPage(wikiID, parentPageID, subject, body string, referrerIDs ...string) (string, error)` | 페이지 등록 — `referrerIDs`(organizationMemberId)를 주면 참조자 지정, 없으면 `referrers`를 보내지 않음 |
+| `UpdateWikiPage(wikiID, pageID, subject, body string) error` | 페이지 수정(참조자는 보내지 않음) |
+| `SetWikiPageReferrers(wikiID, pageID string, memberIDs []string) error` | 참조자 목록 통째 교체(`PUT …/referrers`) — 빈 목록·nil이면 전부 지움(`[]` 전송) |
 
 ### 위키 댓글 (wiki_comment.go)
 

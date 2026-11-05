@@ -52,7 +52,9 @@ func (c *Client) FetchWikiHomePageID(wikiID string) (string, error) {
 
 // CreateWikiPage creates a new wiki page and returns its page ID.
 // If parentPageID is empty, the wiki's home page is used as parent (required by Dooray API).
-func (c *Client) CreateWikiPage(wikiID, parentPageID, subject, body string) (string, error) {
+// referrerIDs are organizationMemberIds to set as page referrers; when none are given
+// the referrers field is omitted from the request.
+func (c *Client) CreateWikiPage(wikiID, parentPageID, subject, body string, referrerIDs ...string) (string, error) {
 	if parentPageID == "" {
 		homePageID, err := c.FetchWikiHomePageID(wikiID)
 		if err != nil {
@@ -67,6 +69,9 @@ func (c *Client) CreateWikiPage(wikiID, parentPageID, subject, body string) (str
 			"mimeType": "text/x-markdown",
 			"content":  body,
 		},
+	}
+	if len(referrerIDs) > 0 {
+		payload["referrers"] = wikiReferrers(referrerIDs)
 	}
 	data, err := c.postJSON(c.host+"/wiki/v1/wikis/"+wikiID+"/pages", payload)
 	if err != nil {
@@ -83,7 +88,32 @@ func (c *Client) CreateWikiPage(wikiID, parentPageID, subject, body string) (str
 	return resp.Result.ID, nil
 }
 
+// wikiReferrers converts organizationMemberIds to Dooray's referrer payload shape.
+func wikiReferrers(memberIDs []string) []map[string]any {
+	refs := make([]map[string]any, len(memberIDs))
+	for i, id := range memberIDs {
+		refs[i] = map[string]any{
+			"type":   "member",
+			"member": map[string]string{"organizationMemberId": id},
+		}
+	}
+	return refs
+}
+
+// SetWikiPageReferrers replaces the whole referrer list of a wiki page with memberIDs
+// (organizationMemberIds). Existing referrers are discarded; an empty or nil list
+// clears all referrers (an empty array is sent, never null).
+func (c *Client) SetWikiPageReferrers(wikiID, pageID string, memberIDs []string) error {
+	payload := map[string]any{"referrers": wikiReferrers(memberIDs)}
+	u := c.host + "/wiki/v1/wikis/" + wikiID + "/pages/" + pageID + "/referrers"
+	if _, err := c.sendJSON(http.MethodPut, u, payload); err != nil {
+		return fmt.Errorf("set wiki page referrers: %w", err)
+	}
+	return nil
+}
+
 // UpdateWikiPage updates the subject and body of an existing wiki page.
+// It does not send referrers; use SetWikiPageReferrers to change them.
 func (c *Client) UpdateWikiPage(wikiID, pageID, subject, body string) error {
 	payload := map[string]any{
 		"subject": subject,
@@ -145,6 +175,8 @@ type WikiPageDetail struct {
 	Subject      string
 	Body         string
 	Root         bool
+	// Referrers holds the organizationMemberIds of member referrers.
+	Referrers []string
 }
 
 // GetWikiPage retrieves a page's detail by page ID alone — Dooray exposes
@@ -166,11 +198,22 @@ func (c *Client) GetWikiPage(pageID string) (*WikiPageDetail, error) {
 			Body         struct {
 				Content string `json:"content"`
 			} `json:"body"`
+			Referrers []struct {
+				Member struct {
+					OrganizationMemberID string `json:"organizationMemberId"`
+				} `json:"member"`
+			} `json:"referrers"`
 		} `json:"result"`
 	}
 	if err := json.Unmarshal(data, &resp); err != nil {
 		return nil, fmt.Errorf("parse wiki page: %w", err)
 	}
 	r := resp.Result
-	return &WikiPageDetail{ID: r.ID, WikiID: r.WikiID, ParentPageID: r.ParentPageID, Subject: r.Subject, Body: r.Body.Content, Root: r.Root}, nil
+	d := &WikiPageDetail{ID: r.ID, WikiID: r.WikiID, ParentPageID: r.ParentPageID, Subject: r.Subject, Body: r.Body.Content, Root: r.Root}
+	for _, ref := range r.Referrers {
+		if id := ref.Member.OrganizationMemberID; id != "" {
+			d.Referrers = append(d.Referrers, id)
+		}
+	}
+	return d, nil
 }
