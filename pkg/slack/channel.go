@@ -2,7 +2,17 @@
 // @since 2026-08-23
 package slack
 
-import "github.com/slack-go/slack"
+import (
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/slack-go/slack"
+)
+
+// ErrChannelNotFound is returned (wrapped) by FindChannelByName when no
+// visible channel has the given name.
+var ErrChannelNotFound = errors.New("channel not found")
 
 // Channel is a Slack channel (public, private, or group).
 type Channel struct {
@@ -90,4 +100,21 @@ func (c *Client) ListChannelMembers(id string) ([]string, error) {
 	}
 
 	return members, nil
+}
+
+// FindChannelByName returns the visible channel whose name exactly equals
+// name (a leading "#" is ignored). It lists every channel, so prefer an ID
+// when one is known. The error wraps ErrChannelNotFound when nothing matches.
+func (c *Client) FindChannelByName(name string) (*Channel, error) {
+	name = strings.TrimPrefix(strings.TrimSpace(name), "#")
+	channels, err := c.ListChannels(nil)
+	if err != nil {
+		return nil, err
+	}
+	for i := range channels {
+		if channels[i].Name == name {
+			return &channels[i], nil
+		}
+	}
+	return nil, fmt.Errorf("%w: %q", ErrChannelNotFound, name)
 }

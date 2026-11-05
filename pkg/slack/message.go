@@ -14,6 +14,8 @@ type Message struct {
 	UserID          string `json:"user_id,omitempty"`
 	Text            string `json:"text"`
 	ThreadTimestamp string `json:"thread_timestamp,omitempty"`
+	ReplyCount      int    `json:"reply_count,omitempty"`  // replies in the thread this message starts; 0 for non-thread messages
+	LatestReply     string `json:"latest_reply,omitempty"` // ts of the newest reply
 }
 
 func newMessage(m slack.Message) Message {
@@ -22,6 +24,8 @@ func newMessage(m slack.Message) Message {
 		UserID:          m.User,
 		Text:            m.Text,
 		ThreadTimestamp: m.ThreadTimestamp,
+		ReplyCount:      m.ReplyCount,
+		LatestReply:     m.LatestReply,
 	}
 }
 
@@ -113,6 +117,83 @@ func (c *Client) ListThreadReplies(channelID, threadTS string) ([]Message, error
 	}
 
 	return messages, nil
+}
+
+// ListMessagesOptions selects one page of ListMessagesPage.
+type ListMessagesOptions struct {
+	Limit  int    // page size; defaults to 20
+	Oldest string // only messages after this ts (exclusive); empty for no lower bound
+	Latest string // only messages before this ts (exclusive); empty for no upper bound
+	Cursor string // NextCursor of the previous page; empty for the first page
+}
+
+// ListMessagesPage fetches one page of channel messages, newest first,
+// optionally bounded by a ts range. nextCursor is empty on the last page.
+func (c *Client) ListMessagesPage(channelID string, opts ListMessagesOptions) (messages []Message, nextCursor string, err error) {
+	if opts.Limit <= 0 {
+		opts.Limit = 20
+	}
+	resp, err := c.api.GetConversationHistory(&slack.GetConversationHistoryParameters{
+		ChannelID: channelID,
+		Limit:     opts.Limit,
+		Oldest:    opts.Oldest,
+		Latest:    opts.Latest,
+		Cursor:    opts.Cursor,
+	})
+	if err != nil {
+		return nil, "", &APIError{Op: "list messages page", Err: err}
+	}
+	messages = make([]Message, len(resp.Messages))
+	for i, m := range resp.Messages {
+		messages[i] = newMessage(m)
+	}
+	if resp.HasMore {
+		nextCursor = resp.ResponseMetaData.NextCursor
+	}
+	return messages, nextCursor, nil
+}
+
+// ListThreadRepliesOptions selects which replies ListThreadRepliesLatest keeps.
+type ListThreadRepliesOptions struct {
+	Limit  int    // keep only the newest Limit replies; 0 keeps all
+	Latest string // only replies before this ts (exclusive), to read older replies; empty for no bound
+}
+
+// ListThreadRepliesLatest fetches a thread's parent message and its newest
+// opts.Limit replies (oldest-first within the result). total is the thread's
+// full reply count as reported by the parent, so the caller can tell whether
+// the result was cut. Slack returns replies oldest-first, so every page is
+// still fetched, but only the newest replies are kept.
+func (c *Client) ListThreadRepliesLatest(channelID, threadTS string, opts ListThreadRepliesOptions) (parent Message, replies []Message, total int, err error) {
+	cursor := ""
+	foundParent := false
+	for {
+		page, hasMore, next, err := c.api.GetConversationReplies(&slack.GetConversationRepliesParameters{
+			ChannelID: channelID,
+			Timestamp: threadTS,
+			Latest:    opts.Latest,
+			Cursor:    cursor,
+		})
+		if err != nil {
+			return Message{}, nil, 0, &APIError{Op: "list thread replies latest", Err: err}
+		}
+		for _, m := range page {
+			msg := newMessage(m)
+			if !foundParent && msg.Timestamp == threadTS {
+				parent, foundParent = msg, true
+				continue
+			}
+			replies = append(replies, msg)
+			if opts.Limit > 0 && len(replies) > opts.Limit {
+				replies = replies[1:]
+			}
+		}
+		if !hasMore || next == "" {
+			break
+		}
+		cursor = next
+	}
+	return parent, replies, parent.ReplyCount, nil
 }
 
 // PostMessage sends text to a channel, returning the new message's
