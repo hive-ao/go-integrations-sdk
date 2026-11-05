@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-05 (pkg/dooray)
+
+위키 페이지 참조자 지원 — `CreateWikiPage` 가변 인자 `referrerIDs`, `SetWikiPageReferrers` 추가, `WikiPageDetail.Referrers`. 상세는 `changelog/20261105.md`. 버전 미발행.
+
 ## 2026-10-27 (pkg/aws)
 
 Secrets Manager 조회 추가 — `ListSecrets`·`GetSecretValue`, `IsNotFound`가 `ResourceNotFoundException`도 판별. 상세는 `changelog/20261027.md`. 버전 미발행.
