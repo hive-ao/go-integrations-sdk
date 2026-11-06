@@ -78,6 +78,7 @@ GitHub의 Issue Comments API는 시스템 이벤트(라벨 변경 등)를 별도
 | `ClosePullRequest(ctx, client, owner, repo string, number int) (*github.PullRequest, error)` | PR 닫기(병합 아님) |
 | `ReopenPullRequest(ctx, client, owner, repo string, number int) (*github.PullRequest, error)` | 닫힌 PR을 다시 열기 |
 | `MergePullRequest(ctx, client, owner, repo string, number int, in MergePullRequestInput) (*github.PullRequestMergeResult, error)` | PR 병합 실행. `in.MergeMethod`로 merge/squash/rebase 지정(기본 merge) |
+| `FastForwardPullRequest(ctx, client, owner, repo string, number int, expectedHeadSHA string) (*github.Reference, error)` | PR을 fast-forward로 병합 — 병합 API에 ff가 없어 base 브랜치 ref를 PR head SHA로 옮긴다(`force:false`, SHA 보존·머지 커밋 없음). 닫힌/병합된 PR은 `ErrPullRequestNotOpen`, `expectedHeadSHA`(빈 값이면 생략) 불일치는 `ErrHeadSHAMismatch`, ff 불가(422)는 `ErrNotFastForward`(리베이스 필요). 보호 브랜치·권한 거부는 GitHub 메시지를 그대로 감싼다. head 브랜치는 지우지 않는다 |
 
 PR 승인은 별도 함수를 두지 않는다 — GitHub REST API 자체가 승인을 "APPROVE 이벤트로 리뷰 제출"로 표현하므로, pr_review.go의 `CreateReview(..., Event: "APPROVE")`가 이미 담당한다.
 

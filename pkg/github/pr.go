@@ -4,7 +4,10 @@ package github
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
+	"strings"
 
 	"github.com/google/go-github/v69/github"
 )
@@ -150,4 +153,43 @@ func MergePullRequest(ctx context.Context, client *github.Client, owner, repo st
 		return nil, fmt.Errorf("PR을 병합할 수 없습니다 (%s/%s !%d): %w", owner, repo, number, err)
 	}
 	return result, nil
+}
+
+var (
+	// ErrPullRequestNotOpen is returned by FastForwardPullRequest when the PR is closed or already merged.
+	ErrPullRequestNotOpen = errors.New("PR이 열려 있지 않습니다(닫힘 또는 이미 병합됨)")
+	// ErrHeadSHAMismatch is returned when the PR head differs from the expected SHA.
+	ErrHeadSHAMismatch = errors.New("PR head SHA가 기대한 값과 다릅니다")
+	// ErrNotFastForward is returned when the base branch cannot be fast-forwarded to the PR head.
+	ErrNotFastForward = errors.New("fast-forward 불가: 소스 브랜치를 base 위로 리베이스해야 합니다")
+)
+
+// FastForwardPullRequest merges a pull request by moving the base branch ref to the PR head
+// commit (no merge commit, SHA preserved). GitHub's merge API has no fast-forward method, so
+// this updates refs/heads/<base> with force=false; GitHub then marks the PR merged.
+// expectedHeadSHA, when non-empty, must equal the PR head SHA. The head branch is not deleted.
+func FastForwardPullRequest(ctx context.Context, client *github.Client, owner, repo string, number int, expectedHeadSHA string) (*github.Reference, error) {
+	pr, _, err := client.PullRequests.Get(ctx, owner, repo, number)
+	if err != nil {
+		return nil, fmt.Errorf("PR을 조회할 수 없습니다 (%s/%s !%d): %w", owner, repo, number, err)
+	}
+	if pr.GetState() != "open" || pr.GetMerged() {
+		return nil, fmt.Errorf("PR을 fast-forward 병합할 수 없습니다 (%s/%s !%d): %w", owner, repo, number, ErrPullRequestNotOpen)
+	}
+	head := pr.GetHead().GetSHA()
+	if expectedHeadSHA != "" && expectedHeadSHA != head {
+		return nil, fmt.Errorf("PR을 fast-forward 병합할 수 없습니다 (%s/%s !%d): %w (기대 %s, 실제 %s)", owner, repo, number, ErrHeadSHAMismatch, expectedHeadSHA, head)
+	}
+	base := pr.GetBase().GetRef()
+
+	ref, _, err := client.Git.UpdateRef(ctx, owner, repo, &github.Reference{Ref: github.Ptr("refs/heads/" + base), Object: &github.GitObject{SHA: github.Ptr(head)}}, false)
+	if err != nil {
+		var er *github.ErrorResponse
+		if errors.As(err, &er) && er.Response != nil && er.Response.StatusCode == http.StatusUnprocessableEntity &&
+			strings.Contains(strings.ToLower(er.Message), "fast forward") {
+			return nil, fmt.Errorf("PR을 fast-forward 병합할 수 없습니다 (%s/%s !%d): %w: %v", owner, repo, number, ErrNotFastForward, err)
+		}
+		return nil, fmt.Errorf("PR을 fast-forward 병합할 수 없습니다 (%s/%s !%d): %w", owner, repo, number, err)
+	}
+	return ref, nil
 }
