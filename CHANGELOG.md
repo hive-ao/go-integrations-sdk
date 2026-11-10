@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-10 (pkg/github)
+
+`GetFileContent` — 1MB 넘는 파일(contents API가 `encoding: none`으로 content를 비움)을 download URL 원문 내려받기로 다시 받는다. ref는 download URL이 유지한다. 1MB 이하 동작은 그대로. 상세는 `changelog/20261110.md`. 버전 미발행.
+
 ## 2026-11-06 (pkg/github)
 
 `FastForwardPullRequest` 추가 — PR을 fast-forward로 병합(base ref를 head SHA로 이동), `ErrPullRequestNotOpen`·`ErrHeadSHAMismatch`·`ErrNotFastForward`. `MergePullRequest`는 그대로. 상세는 `changelog/20261106.md`. 버전 미발행.
