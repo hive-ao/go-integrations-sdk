@@ -1,0 +1,53 @@
+# SDK 범용 호출 경로(바이패스)
+
+## 배경
+
+요구(사람, 2026-11-12, frefins-keycloak 세션, 그대로):
+- 「aws cli 기능을 그대로 바이패스하고 그중에서 위험이 있는 것만 aws-ro-cli 에서 필터하는 방향으로하자」
+- 「다른 cli 도 의존되는 라이브러리를 사용할거고 그것들도 모두 바이패스하는 데 위험한것만 cli 에서 필터하는 방향으로 하자.」
+
+계기: aws-ro-cli에 보안 그룹 조회가 없어 운영 반영을 확인하지 못했다. 지금은 조회 하나를 더하려면 SDK 메서드와 태그, CLI 명령과 태그가 필요해 저장소 두 개가 움직인다.
+
+- 원문: `#8a237243`(frefins-keycloak 계획자 → 이 경로). aws는 `#4336f99e`(공식 aws CLI 바이패스)로 이미 넘어가 있다.
+- 원칙과 패키지별 경로: `docs/design.md` 「바이패스 원칙」. 이 문서는 구현 순서와 완료 기준만 담는다.
+
+## 결정(계획자 판단)
+
+1. 범용 경로는 패키지마다 `Raw`(slack만 `Call`)다. 모양은 설계 문서 표를 따른다. 경로 인자는 호스트 뒤 부분(`/project/v1/...`)이고, 앞에 `/`가 없거나 `://`가 있으면 거부한다. 다른 호스트로 토큰이 새지 않게 하려는 것이다.
+2. `DELETE` 메서드는 `ErrDeleteNotSupported`로 거부한다(패키지마다 같은 이름). 메서드는 대문자로 정규화해 비교한다.
+3. `RawResponse{StatusCode int; Header http.Header; Body []byte}`. 4xx·5xx는 기존 오류 타입(`APIError`, `*gitlab.ErrorResponse`, `*github.ErrorResponse` 등)으로 돌려준다.
+4. 거르지 않는다 — GET 외 메서드도 그대로 보낸다. 위험 판정은 CLI 몫이다.
+5. 기존 타입 헬퍼는 건드리지 않는다.
+
+## 조각과 소유 파일
+
+공용 파일(`CHANGELOG.md`·`changelog/20261112.md`)이 겹치므로 조각을 차례로 잇는다(A → B → C).
+
+| 조각 | 패키지 | 소유 파일 |
+|---|---|---|
+| A | dooray · grafana · sonarqube | `pkg/{dooray,grafana,sonarqube}/raw.go`·`raw_test.go`(새로), 각 `README.md` |
+| B | gitlab · github · cloudflare | `pkg/{gitlab,github,cloudflare}/raw.go`·`raw_test.go`(새로), 각 `README.md` |
+| C | ga4 · youtube · slack | `pkg/{ga4,youtube,slack}/raw.go`·`raw_test.go`(새로), 각 `README.md` |
+
+조각마다 `CHANGELOG.md`·`changelog/20261112.md`에 한 줄씩 덧붙인다.
+
+## 브랜치
+
+`feat/raw-passthrough`(계획자가 `github/main` 위에 만들고 설계·이 문서를 커밋해 push했다). 작업자는 이 브랜치에 커밋하고 push한다. PR·머지·패키지별 태그는 사람 결정 뒤 계획자가 한다.
+
+## 완료 기준
+
+- 해당 패키지마다 `go build ./...`·`go vet ./...`·`go test ./...` 통과, 실 서비스 호출 없음(httptest).
+- 검증되면 끝인 것: 메서드·경로·쿼리·본문이 그대로 서버에 닿고 인증 헤더가 실린다 / `DELETE`는 요청을 보내지 않고 `ErrDeleteNotSupported` / 절대 URL·`/` 없는 경로는 요청 없이 거부 / 4xx는 기존 오류 타입 / 2xx 응답의 상태·본문이 `RawResponse`에 담긴다.
+- README에 범용 경로 절, CHANGELOG가 코드와 같은 커밋.
+
+## 다음(다른 경로)
+
+- go-platform-cli: CLI마다 범용 경로를 쓰는 `api` 명령, GET 외는 `pkg/guard`로 거름. SDK 태그 뒤. 백로그로 넘긴다.
+- go-aws-cli `#4336f99e`: 설계와 맞다(aws는 공식 바이너리). 다만 aws-ro-cli 코드는 go-platform-cli `cli/aws`에 있다 — 그 할일 스레드에 알린다.
+
+## 남은 것
+
+- [ ] A·B·C 구현(작업자)
+- [ ] PR·머지·태그(사람 결정)
+- [ ] go-platform-cli 후속 백로그
