@@ -212,6 +212,27 @@ Grafana CLI/MCP를 그대로 붙여 쓸 때의 위험성(쓰기·삭제·alertin
 - **`pkg/dooray`에 드라이브(Drive) API를 신설하며 파일 업로드/다운로드/버전갱신만 별도 호스트(`fileHost`)로 분리한 이유(2026-09-08)**: Dooray API 문서가 이 3개 엔드포인트만 `file-api.dooray.com`에서 처리해야 하고, 일반 호스트로 부르면 307이 온다고 명시한다. 처음엔 Go `http.Client`의 기본 리다이렉트 자동 팔로우에 맡기는 안도 검토했으나, Go는 리다이렉트 대상 호스트가 원 요청과 다르면 보안상 `Authorization` 헤더를 자동으로 제거한다는 점을 확인해 기각했다 — 그대로 두면 307을 따라간 뒤 인증 없이 요청해 401로 조용히 실패한다. 대신 `Client.fileHost`(New 시점에 `https://api.` → `https://file-api.` 문자열 치환으로 기본값 유도, `SetFileHost`로 오버라이드)를 신설해 이 3개 메서드만 명시적으로 다른 호스트를 호출한다. 같은 이유로 `DownloadFile`은 기존 `doHTTP`(전체 버퍼링)를 안 쓰고 스트리밍 전용 `getRaw`를, 업로드 2개는 `mime/multipart` + `io.Pipe` 스트리밍을 새로 추가했다(표준 라이브러리만 쓰는 `pkg/dooray`의 "외부 의존성 없음" 원칙 유지).
 - **`file-api.dooray.com`의 실제 경로에 `/downloads`·`/uploads` 세그먼트가 있다는 것을 라이브 테스트로 발견해 수정함(2026-09-08)**: 위 항목에서 `fileHost`만 바꾸면 된다고 판단해 URL을 `c.fileHost + "/drive/v1/drives/..."`로 그대로 만들었는데, 실 Dooray 토큰으로 다운로드를 실행하니 404가 났다. `api.dooray.com`이 실제로 보내는 307 `Location` 헤더를 직접 확인한 결과 다운로드는 `.../downloads/drive/v1/...`, 업로드·버전갱신은 `.../uploads/drive/v1/...`로 API 문서에 없던 경로 세그먼트가 붙어 있었다(버전갱신은 추가로 `?media=raw` 쿼리도 리다이렉트에서 빠짐). API 문서는 "파일 관련 API는 다른 API와 동작과정이 다르다"며 외부 가이드 링크만 걸어뒀을 뿐 이 경로 차이를 명시하지 않았다 — 문서만으로는 발견할 수 없었고 실제 응답을 봐야만 알 수 있는 종류의 문제였다. 세 메서드를 수정한 뒤 실제 파일(2.2MB PDF) 다운로드를 end-to-end로 재현해 확정했다. 상세는 `docs/tasks/20260908-dooray-drive-sdk.md`의 "라이브 테스트 결과" 참고 — 같은 절에 멤버 필드 철자(문서의 `organiationMemberId`는 문서 자체 오탈자로 확인됨), `revision`/`totalCount` 유무 등 나머지 오픈 이슈의 확정 결과도 있다. 멀티파트 업로드 필드명 등 쓰기 엔드포인트는 아직 실 토큰으로 검증하지 않았다.
 
+## 바이패스 원칙 — 라이브러리는 넘기고, 위험은 CLI가 거른다
+
+요구(사람, 2026-11-12, 그대로): 「다른 cli 도 의존되는 라이브러리를 사용할거고 그것들도 모두 바이패스하는 데 위험한것만 cli 에서 필터하는 방향으로 하자.」
+
+- **SDK는 기능을 고르지 않는다.** 패키지마다 그 서비스 API를 그대로 부르는 범용 호출 경로(아래 표)를 둔다. 인증·호스트·오류 변환은 기존 클라이언트를 그대로 쓴다. 조회 하나를 더하려고 SDK에 메서드를 더하고 태그를 올리지 않는다 — CLI가 범용 경로로 바로 부른다.
+- **위험 판정은 CLI가 소유한다.** 무엇이 상태 변경·되돌릴 수 없는 변경·자격증명 노출인지는 CLI가 거른다(go-platform-cli `pkg/guard`의 allow 목록 방식). SDK는 메서드·경로로 거르지 않는다.
+- **예외 하나 — HTTP `DELETE`는 SDK 범용 경로에서도 거부한다.** 이 저장소의 「삭제 미제공」 원칙(`CLAUDE.md`)을 범용 경로가 뒤로 여는 것을 막는다. 삭제가 필요한 CLI는 지금처럼 자체 처리한다. POST로 지우는 API까지 SDK가 알아보지는 않는다 — 그것은 CLI의 위험 표 몫이다.
+- **타입 있는 헬퍼는 남긴다.** 이미 있는 함수는 구조화된 출력·여러 호출 조합(페이지 순회 등)에 쓰므로 지우지 않는다. 범용 경로는 새 조회의 기본 길이다.
+
+| 패키지 | 범용 경로 |
+|---|---|
+| pkg/dooray · pkg/grafana · pkg/sonarqube | `(*Client).Raw(ctx, method, path string, query url.Values, body []byte) (*RawResponse, error)` — 기존 `doHTTP`·`APIError` 재사용, 경로는 호스트 뒤 부분 |
+| pkg/gitlab · pkg/github | 라이브러리 클라이언트(`*gitlab.Client`·`*github.Client`)를 이미 돌려주므로 라이브러리 기능은 그대로 넘어간다. 라이브러리에 없는 엔드포인트용으로 `Raw(ctx, client, method, path, query, body)` 함수(라이브러리의 `NewRequest`/`Do`) |
+| pkg/cloudflare | `(*Client).Raw(…)` — 같은 모양, `cloudflare-go/v4`의 범용 요청 |
+| pkg/ga4 · pkg/youtube | `(*Client).Raw(…)` — 인증된 `http.Client`로 googleapis REST 호출 |
+| pkg/slack | `(*Client).Call(ctx, apiMethod string, params url.Values) (json.RawMessage, error)` — Slack Web API는 메서드 이름 호출이라 모양이 다르다 |
+| pkg/aws | 범용 경로를 두지 않는다 — Go SDK는 서비스마다 클라이언트가 달라 일반 호출이 없다. aws CLI는 공식 aws CLI 바이너리를 넘겨 쓴다(go-platform-cli `cli/aws` 몫) |
+| pkg/kafka · pkg/auth · pkg/crypto · pkg/coverage | 해당 없음 — HTTP API 클라이언트가 아니다 |
+
+`RawResponse`는 상태 코드·헤더·본문 바이트를 담는다. 4xx·5xx는 각 패키지의 기존 오류 타입으로 돌려준다. 작업 계획은 `docs/tasks/20261112-raw-passthrough.md`.
+
 ## 공유 표준
 
 - 각 `pkg/<name>`은 독립 go.mod, module path는 `github.com/hive-ao/go-integrations-sdk/pkg/<name>`.
