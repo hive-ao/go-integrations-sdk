@@ -55,6 +55,6 @@ make tidy    # go work sync + 모듈별 go mod tidy
 ## 버전과 CI
 
 - 패키지마다 독립 버전 태그(`pkg/<name>/vX.Y.Z`)로 발행한다. 소비 프로젝트는 필요한 모듈만 받는다.
-- CI는 GitHub Actions(`.github/workflows/ci.yml`)가 모든 `pkg/*`에 `go vet`·`go test`·`go build`를 돈다.
+- GitHub Actions 워크플로(`.github/workflows/ci.yml`)는 사용 한도 때문에 꺼져 있다. 머지·태그 전 검증은 로컬에서 한다 — 바뀐 `pkg/*`마다 `go build ./...`·`go vet ./...`·`go test ./...`가 통과해야 한다.
 
 상세 설계와 이관 결정 사항은 `docs/design.md`를 참고한다.
