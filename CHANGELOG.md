@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-12 (pkg/ga4 · pkg/youtube · pkg/slack)
+
+범용 호출 경로 추가 — ga4·youtube는 `(*Client).Raw(ctx, api, method, path, query, body)`(`api`로 호스트 선택), slack은 `(*Client).Call(ctx, apiMethod, params)`. `DELETE`·`delete*` 메서드는 `ErrDeleteNotSupported`, 절대 URL·잘못된 경로는 요청 없이 거부. 기존 함수는 그대로다. 상세는 `changelog/20261112.md`. 버전 미발행.
+
 ## 2026-11-12 (pkg/gitlab · pkg/github · pkg/cloudflare)
 
 범용 호출 경로 추가 — gitlab·github는 `Raw(ctx, client, method, path, query, body)` 함수, cloudflare는 `(*Client).Raw(...)`. `DELETE`는 `ErrDeleteNotSupported`, 절대 URL·`/` 없는 경로는 요청 없이 거부. 기존 함수는 그대로다. 상세는 `changelog/20261112.md`. 버전 미발행.

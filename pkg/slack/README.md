@@ -32,6 +32,17 @@ _, err = client.PostReply(channelID, ts, "세부 로그: ...", true) // 코드�
 | `PostDM(userID, text string, code bool) (string, error)` | DM 전송(대화 열기 + 전송을 한 번에) |
 | `ListUsers() ([]User, error)` / `GetUser(id string) (*User, error)` | 사용자 목록/단건 조회 |
 
+## 범용 호출 경로
+
+| 시그니처 | 설명 |
+|---|---|
+| `(*Client).Call(ctx, apiMethod string, params url.Values) (json.RawMessage, error)` | 봇 토큰으로 Slack Web API 메서드를 이름으로 그대로 호출 |
+
+- `apiMethod`는 `conversations.list`처럼 메서드 이름이다. 영문·숫자·`_`·`.`만 허용하고 그 밖(`/`·`://`·`?`)은 요청 없이 거부한다 — 토큰이 다른 호스트로 새지 않게 한다.
+- 마지막 마디가 `delete`로 시작하는 메서드(`chat.delete`·`files.delete`·`chat.deleteScheduledMessage` 등)는 요청 없이 `ErrDeleteNotSupported`. 그 밖은 거르지 않는다 — 위험 판정은 호출하는 쪽(CLI) 몫이다. 봇 스코프가 없으면 Slack이 `missing_scope`로 거부한다.
+- `params`는 `application/x-www-form-urlencoded` 본문으로 간다. 성공하면 응답 JSON을 그대로 돌려준다.
+- `{"ok":false,"error":"…"}`·비200·429는 `*APIError`(`Op`=메서드 이름, `Err`=Slack 오류 코드).
+
 ## 필요한 봇 스코프
 
 `chat:write`, `channels:read`, `groups:read`, `channels:history`, `groups:history`, `users:read`, `im:write`

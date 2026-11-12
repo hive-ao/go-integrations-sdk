@@ -35,3 +35,14 @@ rep, err := c.RunReport(ctx, youtube.ReportOptions{Metrics: []string{"views", "e
 - **통계**: 지표·차원·필터·정렬 이름은 Analytics `reports.query` 그대로. `Video`를 주면 `video==ID` 필터가 붙고 다른 `Filters`와 `;`로 합쳐진다. 기간 기본은 오늘까지 28일, 형식은 `YYYY-MM-DD`.
 - **오류**: `*youtube.APIError{StatusCode, Reason, Message}`. `youtube.KindOf(err)`가 `auth`(토큰 없음·만료·철회) · `quota` · `not_found` · `invalid_argument` · `forbidden` · `error`로 분류한다.
 - 라이브러리 요청에서 `part`는 같은 이름의 쿼리 매개변수를 반복하는 형태(`part=snippet&part=status`)로 나간다.
+
+## 범용 호출 경로
+
+| 시그니처 | 설명 |
+|---|---|
+| `(*Client).Raw(ctx, api, method, path string, query url.Values, body []byte) (*RawResponse, error)` | 이 클라이언트의 OAuth 인증으로 YouTube REST API를 그대로 호출 |
+
+- `api`는 호스트를 고른다 — `youtube.DataAPI`(경로 `/youtube/v3/…`) · `youtube.AnalyticsAPI`(경로 `/v2/…`). `path`는 호스트 뒤 부분이다(예: `/youtube/v3/channels`, 쿼리는 `query`로).
+- `path`는 `/` 하나로 시작해야 하고 `://`·`\`·`//` 시작은 요청 없이 거부한다 — 토큰이 다른 호스트로 새지 않게 한다.
+- `DELETE`(대소문자 무시)는 요청 없이 `ErrDeleteNotSupported`. 그 밖의 메서드·경로는 거르지 않는다 — 위험 판정은 호출하는 쪽(CLI) 몫이다. 쿼터를 쓰는 호출은 그대로 쿼터를 쓴다.
+- 본문이 있으면 `Content-Type: application/json`. 성공은 `RawResponse{StatusCode, Header, Body}`, 4xx·5xx는 `*APIError`(`KindOf`로 분류).

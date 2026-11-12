@@ -14,6 +14,7 @@ import (
 	"google.golang.org/api/analyticsdata/v1beta"
 	"google.golang.org/api/googleapi"
 	"google.golang.org/api/option"
+	htransport "google.golang.org/api/transport/http"
 )
 
 // readonlyScope is the only OAuth scope this package ever requests.
@@ -42,6 +43,7 @@ type Options struct {
 type Client struct {
 	data  *analyticsdata.Service
 	admin *analyticsadmin.Service
+	hc    *http.Client
 }
 
 // NewClient builds a GA4 client with the analytics.readonly scope.
@@ -69,7 +71,11 @@ func NewClient(ctx context.Context, opts Options) (*Client, error) {
 	if err != nil {
 		return nil, fmt.Errorf("ga4: create admin service: %w", err)
 	}
-	return &Client{data: data, admin: admin}, nil
+	hc, _, err := htransport.NewClient(ctx, co...)
+	if err != nil {
+		return nil, fmt.Errorf("ga4: create http client: %w", err)
+	}
+	return &Client{data: data, admin: admin, hc: hc}, nil
 }
 
 // APIError is returned for any non-2xx GA4 API response.

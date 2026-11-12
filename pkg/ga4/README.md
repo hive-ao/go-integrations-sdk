@@ -33,3 +33,14 @@ rep, err := c.RunReport(ctx, "123456789", ga4.ReportOptions{
 - 필터는 차원 문자열 필터(`equals`·`contains`·`begins_with`)이며 여러 개는 AND다. OR·NOT·숫자 필터는 지원하지 않는다.
 - API 오류는 `*ga4.APIError`(`StatusCode`, `Message`)로 돌려준다.
 - 서비스 계정은 GA4 속성(또는 계정)에 「뷰어」로 추가돼 있어야 하고, 프로젝트에서 Analytics Data API·Analytics Admin API가 켜져 있어야 한다.
+
+## 범용 호출 경로
+
+| 시그니처 | 설명 |
+|---|---|
+| `(*Client).Raw(ctx, api, method, path string, query url.Values, body []byte) (*RawResponse, error)` | 이 클라이언트의 인증으로 GA4 REST API를 그대로 호출 |
+
+- `api`는 호스트를 고른다 — `ga4.DataAPI`(analyticsdata) · `ga4.AdminAPI`(analyticsadmin). `path`는 호스트 뒤 부분이다(예: `/v1beta/properties/123:runReport`).
+- `path`는 `/` 하나로 시작해야 하고 `://`·`\`·`//` 시작은 요청 없이 거부한다 — 인증 정보가 다른 호스트로 새지 않게 한다.
+- `DELETE`(대소문자 무시)는 요청 없이 `ErrDeleteNotSupported`. 그 밖의 메서드·경로는 거르지 않는다 — 위험 판정은 호출하는 쪽(CLI) 몫이다. 단 토큰 스코프는 계속 `analytics.readonly`라 쓰기는 서버가 거부한다.
+- 본문이 있으면 `Content-Type: application/json`. 성공은 `RawResponse{StatusCode, Header, Body}`, 4xx·5xx는 `*APIError`.

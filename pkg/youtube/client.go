@@ -41,6 +41,7 @@ type Client struct {
 	data      *yt.Service
 	analytics *yta.Service
 	chunk     int
+	hc        *http.Client
 }
 
 // NewClient builds a client from the stored OAuth token. It returns
@@ -82,7 +83,7 @@ func NewClient(ctx context.Context, opts Options) (*Client, error) {
 	if chunk <= 0 {
 		chunk = 8 << 20
 	}
-	return &Client{data: data, analytics: an, chunk: chunk}, nil
+	return &Client{data: data, analytics: an, chunk: chunk, hc: hc}, nil
 }
 
 // APIError is an error response from the YouTube APIs or the OAuth token endpoint.
