@@ -1,0 +1,98 @@
+// @author Seok Kyun. Choi.
+// @since 2026-11-12
+package youtube
+
+import (
+	"errors"
+	"io"
+	"net/http"
+	"net/url"
+	"sync/atomic"
+	"testing"
+)
+
+func TestRaw(t *testing.T) {
+	t.Parallel()
+
+	var hits atomic.Int32
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		switch r.URL.Path {
+		case "/youtube/v3/fail":
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(`{"error":{"code":403,"message":"nope","errors":[{"reason":"quotaExceeded"}]}}`))
+			return
+		}
+		b, _ := io.ReadAll(r.Body)
+		w.Header().Set("X-Seen-Method", r.Method)
+		w.Header().Set("X-Seen-Query", r.URL.RawQuery)
+		w.Header().Set("X-Seen-CT", r.Header.Get("Content-Type"))
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write(append([]byte(r.URL.Path+"|"), b...))
+	})
+
+	t.Run("passes method, path, query and body through", func(t *testing.T) {
+		resp, err := c.Raw(ctx, DataAPI, "post", "/youtube/v3/x?a=1", url.Values{"b": {"2"}}, []byte(`{"k":1}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != 201 || string(resp.Body) != `/youtube/v3/x|{"k":1}` {
+			t.Fatalf("resp = %d %q", resp.StatusCode, resp.Body)
+		}
+		if resp.Header.Get("X-Seen-Method") != "POST" || resp.Header.Get("X-Seen-Query") != "a=1&b=2" || resp.Header.Get("X-Seen-CT") != "application/json" {
+			t.Fatalf("header = %v", resp.Header)
+		}
+	})
+
+	t.Run("sends credentials of the client", func(t *testing.T) {
+		before := hits.Load()
+		if _, err := c.Raw(ctx, DataAPI, "GET", "/youtube/v3/x", nil, nil); err != nil {
+			t.Fatal(err)
+		}
+		if hits.Load() != before+1 {
+			t.Fatal("request not sent")
+		}
+	})
+
+	t.Run("delete is refused without a request", func(t *testing.T) {
+		before := hits.Load()
+		_, err := c.Raw(ctx, DataAPI, " Delete ", "/youtube/v3/x", nil, nil)
+		if !errors.Is(err, ErrDeleteNotSupported) || hits.Load() != before {
+			t.Fatalf("err = %v, hits changed = %v", err, hits.Load() != before)
+		}
+	})
+
+	t.Run("bad paths are refused without a request", func(t *testing.T) {
+		before := hits.Load()
+		for _, p := range []string{"youtube/v3/x", "", "https://evil.example/x", "//evil.example/x", "///evil.example/x", `/\evil.example`, "/x?u=http://evil.example"} {
+			if _, err := c.Raw(ctx, DataAPI, "GET", p, nil, nil); err == nil {
+				t.Errorf("path %q accepted", p)
+			}
+		}
+		if hits.Load() != before {
+			t.Fatal("a request was sent")
+		}
+	})
+
+	t.Run("4xx is APIError", func(t *testing.T) {
+		_, err := c.Raw(ctx, DataAPI, "GET", "/youtube/v3/fail", nil, nil)
+		var ae *APIError
+		if !errors.As(err, &ae) || ae.StatusCode != 403 || ae.Reason != "quotaExceeded" || KindOf(err) != KindQuota {
+			t.Fatalf("err = %#v", err)
+		}
+	})
+
+	t.Run("analytics api is reachable", func(t *testing.T) {
+		resp, err := c.Raw(ctx, AnalyticsAPI, "GET", "/v2/reports", nil, nil)
+		if err != nil || string(resp.Body) != "/v2/reports|" {
+			t.Fatalf("resp = %v, err = %v", resp, err)
+		}
+	})
+
+	t.Run("unknown api", func(t *testing.T) {
+		if _, err := c.Raw(ctx, API(9), "GET", "/x", nil, nil); err == nil {
+			t.Fatal("expected error")
+		}
+	})
+}

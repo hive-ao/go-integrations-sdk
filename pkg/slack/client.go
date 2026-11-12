@@ -13,6 +13,11 @@ import (
 // Socket Mode / event subscription, and no message deletion.
 type Client struct {
 	api *slack.Client
+
+	// Used by Call, which slack-go has no public equivalent for.
+	token  string
+	hc     *http.Client
+	apiURL string // empty means defaultAPIURL
 }
 
 // NewClient builds a Slack client authenticated with a bot token
@@ -24,7 +29,10 @@ func NewClient(botToken string, timeoutSeconds int) *Client {
 		timeout = 30 * time.Second
 	}
 
+	hc := &http.Client{Timeout: timeout}
 	return &Client{
-		api: slack.New(botToken, slack.OptionHTTPClient(&http.Client{Timeout: timeout})),
+		api:   slack.New(botToken, slack.OptionHTTPClient(hc)),
+		token: botToken,
+		hc:    hc,
 	}
 }
