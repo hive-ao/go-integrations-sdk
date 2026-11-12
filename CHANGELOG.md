@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-12 (pkg/dooray · pkg/grafana · pkg/sonarqube)
+
+범용 호출 경로 `(*Client).Raw(ctx, method, path, query, body)` 추가 — 호스트 뒤 경로를 그대로 호출하고 `RawResponse`를 돌려준다. `DELETE`는 `ErrDeleteNotSupported`, 절대 URL·`/` 없는 경로는 요청 없이 거부. 기존 함수는 그대로다. 상세는 `changelog/20261112.md`. 버전 미발행.
+
 ## 2026-11-06 (pkg/github)
 
 `FastForwardPullRequest` 추가 — PR을 fast-forward로 병합(base ref를 head SHA로 이동), `ErrPullRequestNotOpen`·`ErrHeadSHAMismatch`·`ErrNotFastForward`. `MergePullRequest`는 그대로. 상세는 `changelog/20261106.md`. 버전 미발행.

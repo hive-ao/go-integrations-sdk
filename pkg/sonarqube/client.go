@@ -39,9 +39,8 @@ type Options struct {
 	HTTPClient *http.Client
 }
 
-// Client is a read-only SonarQube Web API client for Server and Cloud. It
-// exposes only lookup functions — no issue transition, project creation or
-// other write call is provided.
+// Client is a SonarQube Web API client for Server and Cloud. Its typed
+// functions are lookups; Raw calls any other endpoint (DELETE excluded).
 type Client struct {
 	base       string
 	token      string

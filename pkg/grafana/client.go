@@ -9,10 +9,9 @@ import (
 	"time"
 )
 
-// Client is a read-only Grafana API HTTP client. It exposes only typed
-// lookup functions for dashboards, folders, datasources and Loki log
-// queries — no write, delete, alerting-management or generic passthrough
-// call is provided by this package.
+// Client is a Grafana API HTTP client. Its typed functions are lookups for
+// dashboards, folders, datasources and Loki log queries; Raw calls any other
+// endpoint (DELETE excluded).
 type Client struct {
 	host       string
 	token      string

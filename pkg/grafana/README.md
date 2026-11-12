@@ -68,6 +68,17 @@ for _, stream := range result.Data.Result {
 | `ListTempoTagNames(datasourceUID string) ([]string, error)` | 태그 이름 목록(스코프별 결과를 평탄화) |
 | `ListTempoTagValues(datasourceUID, tag string) ([]string, error)` | 특정 태그의 값 목록 |
 
+## 범용 호출 경로 (raw.go)
+
+| 시그니처 | 설명 |
+|---|---|
+| `(*Client).Raw(ctx, method, path string, query url.Values, body []byte) (*RawResponse, error)` | 이 클라이언트의 host·인증으로 Grafana API를 그대로 호출 |
+
+- `path`는 호스트 뒤 부분이다(예: `/api/search`). 앞에 `/`가 없거나 `://`가 있으면 요청 없이 거부한다 — 인증 정보가 다른 호스트로 새지 않게 한다.
+- `DELETE`(대소문자 무시)는 요청 없이 `ErrDeleteNotSupported`. 그 밖의 메서드·경로는 거르지 않는다 — 위험 판정은 호출하는 쪽(CLI) 몫이다.
+- 본문이 있으면 `Content-Type: application/json`로 보낸다.
+- 성공(상태 < 400)은 `RawResponse{StatusCode, Header, Body}`, 4xx·5xx는 `*APIError`.
+
 ## 범위
 
 이 패키지가 의도적으로 제공하지 않는 것:

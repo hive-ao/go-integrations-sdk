@@ -34,3 +34,14 @@ rule, err := c.GetRule(ctx, list.Issues[0].Rule)
 - 심각도 정규화: `Issue.Severity`·`Rule.Severity`는 `impacts[].severity` 중 가장 높은 값(`HIGH`·`MEDIUM`·`LOW`)을 우선하고, 없으면 옛 `severity`(`BLOCKER`·`CRITICAL`·`MAJOR`·`MINOR`·`INFO`)를 그대로 쓴다. 필터 `Severities`는 두 형식을 모두 받아 각각 `impactSeverities`·`severities`로 보낸다.
 - 새 코드 기간(`NewCode`)은 `inNewCodePeriod=true`로 요청한다.
 - API 오류는 `*sonarqube.APIError`(`StatusCode`, `Message`, `IsAuth()`)로 돌려준다.
+
+## 범용 호출 경로 (raw.go)
+
+| 시그니처 | 설명 |
+|---|---|
+| `(*Client).Raw(ctx, method, path string, query url.Values, body []byte) (*RawResponse, error)` | 이 클라이언트의 host·인증으로 SonarQube API를 그대로 호출 |
+
+- `path`는 호스트 뒤 부분이다(예: `/api/system/status`). 앞에 `/`가 없거나 `://`가 있으면 요청 없이 거부한다 — 인증 정보가 다른 호스트로 새지 않게 한다.
+- `DELETE`(대소문자 무시)는 요청 없이 `ErrDeleteNotSupported`. 그 밖의 메서드·경로는 거르지 않는다 — 위험 판정은 호출하는 쪽(CLI) 몫이다.
+- 본문이 있으면 `Content-Type: application/x-www-form-urlencoded`로 보낸다. `Accept: application/json`을 붙인다. Cloud의 `organization` 파라미터는 자동으로 붙지 않는다 — `query`에 직접 넣는다.
+- 성공(상태 < 400)은 `RawResponse{StatusCode, Header, Body}`, 4xx·5xx는 `*APIError`.
