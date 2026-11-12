@@ -30,3 +30,15 @@ deploys, err := c.ListPagesDeployments(ctx, "my-site", 10)
 - 토큰 권한(최소): Zone › Zone Read, Zone › DNS Read(추가하려면 DNS Edit), Workers Scripts Read, Cloudflare Pages Read.
 - API 오류는 `*cloudflare.APIError`(`StatusCode`, `Message`, `IsAuth()`)로 돌려준다.
 - 요청·응답은 응답 래퍼(`result`·`result_info`)를 직접 파싱한다 — 생성 클라이언트의 Pages 목록 타입이 맞지 않아 `client.Get/Post`만 쓴다.
+
+## 범용 호출 경로 (raw.go)
+
+| 시그니처 | 설명 |
+|---|---|
+| `(*Client).Raw(ctx, method, path string, query url.Values, body []byte) (*RawResponse, error)` | 클라이언트의 host·인증으로 REST 엔드포인트를 그대로 호출 |
+
+- `path`는 API 루트(`/client/v4`) 뒤 부분이다(예: `/zones/<id>/settings`). 앞에 `/`가 없거나 `://`가 있으면 요청 없이 거부한다 — 인증 정보가 다른 호스트로 새지 않게 한다.
+- `DELETE`(대소문자 무시)는 요청 없이 `ErrDeleteNotSupported`. 그 밖의 메서드·경로는 거르지 않는다 — 위험 판정은 호출하는 쪽(CLI) 몫이다.
+- 경로의 `?query`는 `query`와 합쳐진다.
+- 본문은 `application/json`으로 보낸다. `Body`는 Cloudflare의 `result` 봉투를 포함한 응답 전체다. 4xx·5xx는 `*APIError`.
+- 성공은 `RawResponse{StatusCode, Header, Body}`.

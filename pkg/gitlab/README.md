@@ -234,6 +234,18 @@ MR 삭제 엔드포인트는 감싸지 않는다 — 대부분 `CloseMergeReques
 |---|---|
 | `ApplyVariables(client, projectID int, vars []VariableInput) error` | 프로젝트 CI/CD 변수를 선언적으로 적용. 기존 값과 `Value`/`Protected`/`Masked`/`VariableType`이 모두 같으면 건너뛰고, 다르면 갱신, 없으면 생성(webhook/protected_branch와 동일한 idempotent 패턴) |
 
+## 범용 호출 경로 (raw.go)
+
+| 시그니처 | 설명 |
+|---|---|
+| `Raw(ctx, client *gitlab.Client, method, path string, query url.Values, body []byte) (*RawResponse, error)` | 클라이언트의 host·인증으로 REST 엔드포인트를 그대로 호출 |
+
+- `path`는 API 루트(`/api/v4`) 뒤 부분이다(예: `/projects/42/issues`). 앞에 `/`가 없거나 `://`가 있으면 요청 없이 거부한다 — 인증 정보가 다른 호스트로 새지 않게 한다.
+- `DELETE`(대소문자 무시)는 요청 없이 `ErrDeleteNotSupported`. 그 밖의 메서드·경로는 거르지 않는다 — 위험 판정은 호출하는 쪽(CLI) 몫이다.
+- 경로의 `?query`는 `query`와 합쳐진다.
+- 본문은 `application/json`으로 보낸다. 4xx·5xx는 라이브러리 오류 그대로 — `*gitlab.ErrorResponse`(404는 `gitlab.ErrNotFound`).
+- 성공은 `RawResponse{StatusCode, Header, Body}`.
+
 ## 삭제(Delete) 기능은 제공하지 않는다
 
 이 SDK 고유 정책이다 (`../../CLAUDE.md` 참고). `DeleteComment`/`DeleteDiscussion`/`DeleteProject`/`DeleteGroup`/`DeleteIssue`/`DeleteMilestone`/`DeleteRelease` 등은 감싸지 않는다 — 필요한 소비 프로젝트는 xanzy/go-gitlab을 직접 호출해 자체 구현한다.
