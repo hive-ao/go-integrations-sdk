@@ -35,6 +35,7 @@ type Options struct {
 type Client struct {
 	api       *cf.Client
 	accountID string
+	baseURL   string
 }
 
 // New builds a Client. It fails when APIToken is empty.
@@ -46,6 +47,10 @@ func New(opts Options) (*Client, error) {
 	if timeout <= 0 {
 		timeout = 30 * time.Second
 	}
+	baseURL := "https://api.cloudflare.com/client/v4/"
+	if opts.BaseURL != "" {
+		baseURL = opts.BaseURL
+	}
 	ro := []option.RequestOption{option.WithAPIToken(opts.APIToken), option.WithRequestTimeout(timeout)}
 	if opts.BaseURL != "" {
 		ro = append(ro, option.WithBaseURL(opts.BaseURL))
@@ -53,7 +58,7 @@ func New(opts Options) (*Client, error) {
 	if opts.HTTPClient != nil {
 		ro = append(ro, option.WithHTTPClient(opts.HTTPClient))
 	}
-	return &Client{api: cf.NewClient(ro...), accountID: strings.TrimSpace(opts.AccountID)}, nil
+	return &Client{api: cf.NewClient(ro...), accountID: strings.TrimSpace(opts.AccountID), baseURL: baseURL}, nil
 }
 
 // APIError is a Cloudflare API error response.

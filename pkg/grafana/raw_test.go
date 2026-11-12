@@ -67,7 +67,7 @@ func TestRaw(t *testing.T) {
 
 	t.Run("bad paths are refused without a request", func(t *testing.T) {
 		before := hits.Load()
-		for _, p := range []string{"", "api/x", "https://evil.example/x", "/x?u=http://evil"} {
+		for _, p := range []string{"", "api/x", "https://evil.example/x", "//evil.example/x", "///evil.example/x", `/\evil.example`, "/x?u=http://evil"} {
 			if _, err := c.Raw(context.Background(), "GET", p, nil, nil); err == nil {
 				t.Errorf("path %q accepted", p)
 			}

@@ -53,8 +53,8 @@ func Raw(ctx context.Context, client *github.Client, method, path string, query 
 	if client == nil {
 		return nil, errors.New("github: client is required")
 	}
-	if !strings.HasPrefix(path, "/") || strings.Contains(path, "://") {
-		return nil, fmt.Errorf("github: path must start with \"/\" and must not contain \"://\": %q", path)
+	if !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") || strings.Contains(path, "://") || strings.Contains(path, `\`) {
+		return nil, fmt.Errorf("github: path must start with a single \"/\" and must not contain \"://\" or backslash: %q", path)
 	}
 	// go-github resolves the path against BaseURL; a leading "/" would drop
 	// the /api/v3/ prefix of an Enterprise Server base URL.
@@ -73,6 +73,9 @@ func Raw(ctx context.Context, client *github.Client, method, path string, query 
 	req, err := client.NewRequest(method, u, rd)
 	if err != nil {
 		return nil, fmt.Errorf("create request: %w", err)
+	}
+	if req.URL.Scheme != client.BaseURL.Scheme || req.URL.Host != client.BaseURL.Host || req.URL.User != nil {
+		return nil, fmt.Errorf("github: path escapes the API host: %q", path)
 	}
 	var buf bytes.Buffer
 	resp, err := client.Do(ctx, req, &buf)

@@ -45,8 +45,8 @@ func (c *Client) Raw(ctx context.Context, method, path string, query url.Values,
 	if method == http.MethodDelete {
 		return nil, ErrDeleteNotSupported
 	}
-	if !strings.HasPrefix(path, "/") || strings.Contains(path, "://") {
-		return nil, fmt.Errorf("cloudflare: path must start with \"/\" and must not contain \"://\": %q", path)
+	if !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") || strings.Contains(path, "://") || strings.Contains(path, `\`) {
+		return nil, fmt.Errorf("cloudflare: path must start with a single \"/\" and must not contain \"://\" or backslash: %q", path)
 	}
 	// The library resolves the path against its base URL; a leading "/" would
 	// drop the /client/v4 prefix.
@@ -57,6 +57,11 @@ func (c *Client) Raw(ctx context.Context, method, path string, query url.Values,
 			sep = "&"
 		}
 		u += sep + query.Encode()
+	}
+	if base, err := url.Parse(c.baseURL); err != nil {
+		return nil, fmt.Errorf("cloudflare: invalid base URL: %w", err)
+	} else if ref, err := base.Parse(u); err != nil || ref.Scheme != base.Scheme || ref.Host != base.Host || ref.User != nil {
+		return nil, fmt.Errorf("cloudflare: path escapes the API host: %q", path)
 	}
 	opts := []option.RequestOption{}
 	if len(body) > 0 {
