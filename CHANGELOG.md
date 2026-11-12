@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-12 (pkg/gitlab · pkg/github · pkg/cloudflare)
+
+범용 호출 경로 추가 — gitlab·github는 `Raw(ctx, client, method, path, query, body)` 함수, cloudflare는 `(*Client).Raw(...)`. `DELETE`는 `ErrDeleteNotSupported`, 절대 URL·`/` 없는 경로는 요청 없이 거부. 기존 함수는 그대로다. 상세는 `changelog/20261112.md`. 버전 미발행.
+
 ## 2026-11-12 (pkg/dooray · pkg/grafana · pkg/sonarqube)
 
 범용 호출 경로 `(*Client).Raw(ctx, method, path, query, body)` 추가 — 호스트 뒤 경로를 그대로 호출하고 `RawResponse`를 돌려준다. `DELETE`는 `ErrDeleteNotSupported`, 절대 URL·`/` 없는 경로는 요청 없이 거부. 기존 함수는 그대로다. 상세는 `changelog/20261112.md`. 버전 미발행.

@@ -164,6 +164,18 @@ GitHub 라벨은 저장소 단위로만 존재한다 — `pkg/gitlab`의 그룹 
 
 **`pkg/gitlab`의 `ApplyVariables`와 달리 항상 덮어쓴다.** GitHub Secrets API는 값을 절대 평문으로 돌려주지 않아 기존 값과 비교할 방법이 없다 — webhook/variable처럼 변경분만 골라 갱신하지 못하고 매번 재암호화해 upsert한다. 결과 상태는 여전히 idempotent(같은 입력이면 같은 최종 상태)다.
 
+## 범용 호출 경로 (raw.go)
+
+| 시그니처 | 설명 |
+|---|---|
+| `Raw(ctx, client *github.Client, method, path string, query url.Values, body []byte) (*RawResponse, error)` | 클라이언트의 host·인증으로 REST 엔드포인트를 그대로 호출 |
+
+- `path`는 API 루트(github.com은 `api.github.com`, Enterprise는 `/api/v3`) 뒤 부분이다(예: `/repos/o/r/rulesets`). 앞에 `/`가 없거나 `://`가 있으면 요청 없이 거부한다 — 인증 정보가 다른 호스트로 새지 않게 한다.
+- `DELETE`(대소문자 무시)는 요청 없이 `ErrDeleteNotSupported`. 그 밖의 메서드·경로는 거르지 않는다 — 위험 판정은 호출하는 쪽(CLI) 몫이다.
+- 경로의 `?query`는 `query`와 합쳐진다.
+- 본문은 유효한 JSON이어야 하고(go-github가 `application/json`으로 보내며 끝에 개행이 붙는다), 4xx·5xx는 라이브러리 오류 그대로 — `*github.ErrorResponse`·`*github.RateLimitError`.
+- 성공은 `RawResponse{StatusCode, Header, Body}`.
+
 ## 삭제(Delete) 기능은 제공하지 않는다
 
 이 SDK 고유 정책이다 (`../../CLAUDE.md` 참고). `DeleteIssue`/`DeleteComment`/`DeleteRepo`/`DeleteHook` 등은 감싸지 않는다 — 필요한 소비 프로젝트는 go-github를 직접 호출해 자체 구현한다.
