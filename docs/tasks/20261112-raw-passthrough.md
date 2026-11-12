@@ -49,6 +49,6 @@
 ## 남은 것
 
 - [ ] A·B·C 구현(작업자) — `#6689e129`(완료 3690aba9b) → `#32dde4d0`(완료 2c35e94ff) → `#e2ae46d6`
-- [ ] PR·머지·태그 — 사람 허락 받음(2026-11-12 결정 답 「한다」): C(`#e2ae46d6`) 완료 뒤 계획자가 `feat/raw-passthrough` → `main` PR을 만들어 fast-forward로 머지하고 바뀐 9개 패키지(dooray·grafana·sonarqube·gitlab·github·cloudflare·ga4·youtube·slack)에 각자 마이너 태그(`pkg/<이름>/vX.(Y+1).0`)를 단다. 머지 전에 `go-integrations-sdk` CI 통과를 본다.
+- [ ] PR·머지·태그 — 사람 허락 받음(2026-11-12 결정 답 「한다」): C(`#e2ae46d6`) 완료 뒤 계획자가 `feat/raw-passthrough` → `main` PR을 만들어 fast-forward로 머지하고 바뀐 9개 패키지(dooray·grafana·sonarqube·gitlab·github·cloudflare·ga4·youtube·slack)에 각자 마이너 태그(`pkg/<이름>/vX.(Y+1).0`)를 단다. 머지 전에 `go-integrations-sdk` CI 통과를 본다. 태그를 단 뒤 go-platform-cli 할일 `#c37ef6b0` 스레드에 패키지별 태그 이름을 적는다(그쪽 `#b56955db`·`#195260f7`이 기다린다).
 - [x] go-platform-cli 후속 백로그 — `#c37ef6b0`(C에 선행)
 - [x] `#4336f99e` 스레드에 설계 일치·경로(go-aws-cli 디스크에 없음) 알림
