@@ -226,12 +226,16 @@ Grafana CLI/MCP를 그대로 붙여 쓸 때의 위험성(쓰기·삭제·alertin
 | pkg/dooray · pkg/grafana · pkg/sonarqube | `(*Client).Raw(ctx, method, path string, query url.Values, body []byte) (*RawResponse, error)` — 기존 `doHTTP`·`APIError` 재사용, 경로는 호스트 뒤 부분 |
 | pkg/gitlab · pkg/github | 라이브러리 클라이언트(`*gitlab.Client`·`*github.Client`)를 이미 돌려주므로 라이브러리 기능은 그대로 넘어간다. 라이브러리에 없는 엔드포인트용으로 `Raw(ctx, client, method, path, query, body)` 함수(라이브러리의 `NewRequest`/`Do`) |
 | pkg/cloudflare | `(*Client).Raw(…)` — 같은 모양, `cloudflare-go/v4`의 범용 요청 |
-| pkg/ga4 · pkg/youtube | `(*Client).Raw(…)` — 인증된 `http.Client`로 googleapis REST 호출 |
+| pkg/ga4 · pkg/youtube | `(*Client).Raw(ctx, api API, method, path, query, body)` — 호스트가 둘이라 `api`로 고른다(ga4 `DataAPI`·`AdminAPI`, youtube `DataAPI`·`AnalyticsAPI`). 인증된 `http.Client`로 googleapis REST 호출 |
 | pkg/slack | `(*Client).Call(ctx, apiMethod string, params url.Values) (json.RawMessage, error)` — Slack Web API는 메서드 이름 호출이라 모양이 다르다 |
 | pkg/aws | 범용 경로를 두지 않는다 — Go SDK는 서비스마다 클라이언트가 달라 일반 호출이 없다. aws CLI는 공식 aws CLI 바이너리를 넘겨 쓴다(go-platform-cli `cli/aws` 몫) |
 | pkg/kafka · pkg/auth · pkg/crypto · pkg/coverage | 해당 없음 — HTTP API 클라이언트가 아니다 |
 
-`RawResponse`는 상태 코드·헤더·본문 바이트를 담는다. 4xx·5xx는 각 패키지의 기존 오류 타입으로 돌려준다. 작업 계획은 `docs/tasks/20261112-raw-passthrough.md`.
+`RawResponse`는 상태 코드·헤더·본문 바이트를 담는다. 4xx·5xx는 각 패키지의 기존 오류 타입으로 돌려준다(gitlab·github·cloudflare는 라이브러리 오류 그대로).
+
+경로는 요청 전에 거른다 — 인증 헤더가 다른 호스트로 새지 않게 하려는 것이다. `/`로 시작하지 않거나 `://`·`\`를 품거나 `//`로 시작하는 경로는 요청 없이 거부하고, 조립된 최종 URL의 스킴·호스트가 기반 URL과 다르거나 userinfo가 있으면 요청 없이 오류다. `//host/x`는 라이브러리가 기반 URL에 풀 때 스킴 상대 URL로 읽혀 호스트가 바뀌기 때문이다.
+
+첫 발행 태그: `pkg/dooray/v0.10.0`·`pkg/grafana/v0.4.0`·`pkg/sonarqube/v0.2.0`·`pkg/gitlab/v0.14.0`·`pkg/github/v0.11.0`·`pkg/cloudflare/v0.2.0`·`pkg/ga4/v0.2.0`·`pkg/youtube/v0.2.0`·`pkg/slack/v0.4.0`. 작업 계획은 `docs/tasks/20261112-raw-passthrough.md`.
 
 ## 공유 표준
 
