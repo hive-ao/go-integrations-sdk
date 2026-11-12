@@ -52,3 +52,12 @@
 - [ ] PR·머지·태그 — 사람 허락 받음(2026-11-12 결정 답 「한다」): C(`#e2ae46d6`) 완료 뒤 계획자가 `feat/raw-passthrough` → `main` PR을 만들어 fast-forward로 머지하고 바뀐 9개 패키지(dooray·grafana·sonarqube·gitlab·github·cloudflare·ga4·youtube·slack)에 각자 마이너 태그(`pkg/<이름>/vX.(Y+1).0`)를 단다. 머지 전에 `go-integrations-sdk` CI 통과를 본다. 태그를 단 뒤 go-platform-cli 할일 `#c37ef6b0` 스레드에 패키지별 태그 이름을 적는다(그쪽 `#b56955db`·`#195260f7`이 기다린다).
 - [x] go-platform-cli 후속 백로그 — `#c37ef6b0`(C에 선행)
 - [x] `#4336f99e` 스레드에 설계 일치·경로(go-aws-cli 디스크에 없음) 알림
+
+## 보강 — 경로 호스트 탈출(머지 전)
+
+C 작업자가 짚고 계획자가 재현했다: github `Raw`는 `path[1:]`를 go-github `NewRequest`에 넘기고, 그것은 `BaseURL.Parse`로 푼다. `path`가 `///evil.example/x`면 `path[1:]`=`//evil.example/x`가 스킴 상대 URL로 읽혀 `https://evil.example/x`로 요청이 가고 인증 헤더가 실린다. cloudflare도 `path[1:]`를 기반 URL에 풀어 같은 꼴일 수 있다.
+
+결정(계획자 판단):
+- 9개 패키지 모두 `Raw`가 요청 전에 거부한다 — `path`가 `//`로 시작(선행 `/` 뒤 또 `/`)하거나, 조립된 최종 요청 URL의 스킴·호스트가 클라이언트 기반 URL과 다르면 요청 없이 오류. 둘 다 건다(앞은 빠른 거부, 뒤는 라이브러리 해석이 바뀌어도 막는 마지막 방어).
+- 테스트: 패키지마다 `///other.host/x` 경로가 httptest 서버(또는 다른 호스트)에 요청을 보내지 않고 오류가 나는 것.
+- 소유 파일: `pkg/*/raw.go`·`raw_test.go`(9개 패키지), `CHANGELOG.md`·`changelog/20261112.md` 한 줄.
