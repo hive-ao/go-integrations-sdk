@@ -79,6 +79,9 @@ func (c *Client) Raw(ctx context.Context, api API, method, path string, query ur
 		}
 		target += query.Encode()
 	}
+	if !sameOrigin(base, target) {
+		return nil, fmt.Errorf("youtube: path escapes the API host: %q", path)
+	}
 	var rd io.Reader
 	if len(body) > 0 {
 		rd = bytes.NewReader(body)
@@ -110,4 +113,18 @@ func (c *Client) Raw(ctx context.Context, api API, method, path string, query ur
 func validRawPath(path string) bool {
 	return strings.HasPrefix(path, "/") && !strings.HasPrefix(path, "//") &&
 		!strings.Contains(path, "://") && !strings.Contains(path, `\`)
+}
+
+// sameOrigin reports whether target has the scheme and host of base and no
+// userinfo, so a request built from a caller path can never leave the API host.
+func sameOrigin(base, target string) bool {
+	b, err := url.Parse(base)
+	if err != nil {
+		return false
+	}
+	t, err := url.Parse(target)
+	if err != nil {
+		return false
+	}
+	return t.Scheme == b.Scheme && t.Host == b.Host && t.User == nil
 }

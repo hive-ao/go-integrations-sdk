@@ -43,8 +43,8 @@ func (c *Client) Raw(ctx context.Context, method, path string, query url.Values,
 	if method == http.MethodDelete {
 		return nil, ErrDeleteNotSupported
 	}
-	if !strings.HasPrefix(path, "/") || strings.Contains(path, "://") {
-		return nil, fmt.Errorf("dooray: path must start with \"/\" and must not contain \"://\": %q", path)
+	if !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") || strings.Contains(path, "://") || strings.Contains(path, `\`) {
+		return nil, fmt.Errorf("dooray: path must start with a single \"/\" and must not contain \"://\" or backslash: %q", path)
 	}
 	u := c.host + path
 	if len(query) > 0 {
@@ -53,6 +53,9 @@ func (c *Client) Raw(ctx context.Context, method, path string, query url.Values,
 			sep = "&"
 		}
 		u += sep + query.Encode()
+	}
+	if !sameOrigin(c.host, u) {
+		return nil, fmt.Errorf("dooray: path escapes the API host: %q", path)
 	}
 	var rd io.Reader
 	if len(body) > 0 {
@@ -79,4 +82,18 @@ func (c *Client) Raw(ctx context.Context, method, path string, query url.Values,
 		return nil, newAPIError(method, u, resp.StatusCode, data)
 	}
 	return &RawResponse{StatusCode: resp.StatusCode, Header: resp.Header, Body: data}, nil
+}
+
+// sameOrigin reports whether target has the scheme and host of base and no
+// userinfo, so a request built from a caller path can never leave the API host.
+func sameOrigin(base, target string) bool {
+	b, err := url.Parse(base)
+	if err != nil {
+		return false
+	}
+	t, err := url.Parse(target)
+	if err != nil {
+		return false
+	}
+	return t.Scheme == b.Scheme && t.Host == b.Host && t.User == nil
 }

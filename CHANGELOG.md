@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-12 (범용 호출 경로 호스트 탈출 차단 — 9개 패키지)
+
+`Raw`·`Call`이 `//`로 시작하거나 `\`를 포함하는 경로를 요청 없이 거부하고, 조립된 최종 URL의 스킴·호스트가 기반 URL과 다르면 요청 없이 오류를 돌려준다(`///other.host/x`가 인증 헤더와 함께 다른 호스트로 가던 문제). cloudflare `Client`는 기반 URL을 보관한다. 상세는 `changelog/20261112.md`. 버전 미발행.
+
 ## 2026-11-12 (pkg/ga4 · pkg/youtube · pkg/slack)
 
 범용 호출 경로 추가 — ga4·youtube는 `(*Client).Raw(ctx, api, method, path, query, body)`(`api`로 호스트 선택), slack은 `(*Client).Call(ctx, apiMethod, params)`. `DELETE`·`delete*` 메서드는 `ErrDeleteNotSupported`, 절대 URL·잘못된 경로는 요청 없이 거부. 기존 함수는 그대로다. 상세는 `changelog/20261112.md`. 버전 미발행.

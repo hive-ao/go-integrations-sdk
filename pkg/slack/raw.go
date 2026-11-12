@@ -56,7 +56,11 @@ func (c *Client) Call(ctx context.Context, apiMethod string, params url.Values) 
 	if hc == nil {
 		hc = http.DefaultClient
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(base, "/")+"/"+apiMethod, strings.NewReader(params.Encode()))
+	target := strings.TrimRight(base, "/") + "/" + apiMethod
+	if !sameOrigin(base, target) {
+		return nil, fmt.Errorf("slack: api method escapes the API host: %q", apiMethod)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, strings.NewReader(params.Encode()))
 	if err != nil {
 		return nil, &APIError{Op: apiMethod, Err: err}
 	}
@@ -88,4 +92,18 @@ func (c *Client) Call(ctx context.Context, apiMethod string, params url.Values) 
 		return nil, &APIError{Op: apiMethod, Err: errors.New(head.Error)}
 	}
 	return json.RawMessage(body), nil
+}
+
+// sameOrigin reports whether target has the scheme and host of base and no
+// userinfo, so a request built from a caller path can never leave the API host.
+func sameOrigin(base, target string) bool {
+	b, err := url.Parse(base)
+	if err != nil {
+		return false
+	}
+	t, err := url.Parse(target)
+	if err != nil {
+		return false
+	}
+	return t.Scheme == b.Scheme && t.Host == b.Host && t.User == nil
 }
