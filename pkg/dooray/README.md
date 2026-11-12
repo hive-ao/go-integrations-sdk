@@ -194,6 +194,17 @@ case *dooray.PostCommentCreatedEvent:
 }
 ```
 
+## 범용 호출 경로 (raw.go)
+
+| 시그니처 | 설명 |
+|---|---|
+| `(*Client).Raw(ctx, method, path string, query url.Values, body []byte) (*RawResponse, error)` | 이 클라이언트의 host·인증으로 Dooray API를 그대로 호출 |
+
+- `path`는 호스트 뒤 부분이다(예: `/project/v1/projects`). 앞에 `/`가 없거나 `://`가 있으면 요청 없이 거부한다 — 인증 정보가 다른 호스트로 새지 않게 한다.
+- `DELETE`(대소문자 무시)는 요청 없이 `ErrDeleteNotSupported`. 그 밖의 메서드·경로는 거르지 않는다 — 위험 판정은 호출하는 쪽(CLI) 몫이다.
+- 본문이 있으면 `Content-Type: application/json`로 보낸다.
+- 성공(상태 < 400)은 `RawResponse{StatusCode, Header, Body}`, 4xx·5xx는 `*APIError`.
+
 ## 삭제(Delete) 기능은 제공하지 않는다
 
 이 SDK 고유 정책이다 (`../../CLAUDE.md` 참고). 댓글·위키 페이지·위키 댓글·드라이브 파일 영구삭제·드라이브 공유링크 삭제 등을 삭제해야 하는 소비 프로젝트는 자체적으로 구현한다. `APIError`(`error.go`)는 노출돼 있지만 HTTP 전송 헬퍼(`get`/`post`/`do` 등)는 비공개라 `Client` 내부를 재사용할 수 없다 — 소비 프로젝트는 자신이 이미 갖고 있는 host/token으로 독립적인 HTTP 호출을 구현해야 한다.
