@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/service/acm"
+	acmtypes "github.com/aws/aws-sdk-go-v2/service/acm/types"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs"
 	cwltypes "github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs/types"
 	"github.com/aws/aws-sdk-go-v2/service/codedeploy"
@@ -20,8 +22,12 @@ import (
 	ecrtypes "github.com/aws/aws-sdk-go-v2/service/ecr/types"
 	"github.com/aws/aws-sdk-go-v2/service/ecs"
 	ecstypes "github.com/aws/aws-sdk-go-v2/service/ecs/types"
+	"github.com/aws/aws-sdk-go-v2/service/elasticloadbalancingv2"
+	elbtypes "github.com/aws/aws-sdk-go-v2/service/elasticloadbalancingv2/types"
 	"github.com/aws/aws-sdk-go-v2/service/rds"
 	rdstypes "github.com/aws/aws-sdk-go-v2/service/rds/types"
+	"github.com/aws/aws-sdk-go-v2/service/route53"
+	r53types "github.com/aws/aws-sdk-go-v2/service/route53/types"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
@@ -34,23 +40,33 @@ import (
 
 // fake implements every service subset; each test sets only the funcs it needs.
 type fake struct {
-	getCallerIdentity    func(*sts.GetCallerIdentityInput) (*sts.GetCallerIdentityOutput, error)
-	describeInstances    func(*ec2.DescribeInstancesInput) (*ec2.DescribeInstancesOutput, error)
-	listServices         func(*ecs.ListServicesInput) (*ecs.ListServicesOutput, error)
-	describeServices     func(*ecs.DescribeServicesInput) (*ecs.DescribeServicesOutput, error)
-	listTasks            func(*ecs.ListTasksInput) (*ecs.ListTasksOutput, error)
-	describeTasks        func(*ecs.DescribeTasksInput) (*ecs.DescribeTasksOutput, error)
-	listDeployments      func(*codedeploy.ListDeploymentsInput) (*codedeploy.ListDeploymentsOutput, error)
-	batchGetDeployments  func(*codedeploy.BatchGetDeploymentsInput) (*codedeploy.BatchGetDeploymentsOutput, error)
-	describeRepositories func(*ecr.DescribeRepositoriesInput) (*ecr.DescribeRepositoriesOutput, error)
-	describeImages       func(*ecr.DescribeImagesInput) (*ecr.DescribeImagesOutput, error)
-	getRepositoryPolicy  func(*ecr.GetRepositoryPolicyInput) (*ecr.GetRepositoryPolicyOutput, error)
-	filterLogEvents      func(*cloudwatchlogs.FilterLogEventsInput) (*cloudwatchlogs.FilterLogEventsOutput, error)
-	listObjectsV2        func(*s3.ListObjectsV2Input) (*s3.ListObjectsV2Output, error)
-	describeDBInstances  func(*rds.DescribeDBInstancesInput) (*rds.DescribeDBInstancesOutput, error)
-	describeParameters   func(*ssm.DescribeParametersInput) (*ssm.DescribeParametersOutput, error)
-	listSecrets          func(*secretsmanager.ListSecretsInput) (*secretsmanager.ListSecretsOutput, error)
-	getSecretValue       func(*secretsmanager.GetSecretValueInput) (*secretsmanager.GetSecretValueOutput, error)
+	getCallerIdentity     func(*sts.GetCallerIdentityInput) (*sts.GetCallerIdentityOutput, error)
+	describeInstances     func(*ec2.DescribeInstancesInput) (*ec2.DescribeInstancesOutput, error)
+	listServices          func(*ecs.ListServicesInput) (*ecs.ListServicesOutput, error)
+	describeServices      func(*ecs.DescribeServicesInput) (*ecs.DescribeServicesOutput, error)
+	listTasks             func(*ecs.ListTasksInput) (*ecs.ListTasksOutput, error)
+	describeTasks         func(*ecs.DescribeTasksInput) (*ecs.DescribeTasksOutput, error)
+	listDeployments       func(*codedeploy.ListDeploymentsInput) (*codedeploy.ListDeploymentsOutput, error)
+	batchGetDeployments   func(*codedeploy.BatchGetDeploymentsInput) (*codedeploy.BatchGetDeploymentsOutput, error)
+	describeRepositories  func(*ecr.DescribeRepositoriesInput) (*ecr.DescribeRepositoriesOutput, error)
+	describeImages        func(*ecr.DescribeImagesInput) (*ecr.DescribeImagesOutput, error)
+	getRepositoryPolicy   func(*ecr.GetRepositoryPolicyInput) (*ecr.GetRepositoryPolicyOutput, error)
+	filterLogEvents       func(*cloudwatchlogs.FilterLogEventsInput) (*cloudwatchlogs.FilterLogEventsOutput, error)
+	listObjectsV2         func(*s3.ListObjectsV2Input) (*s3.ListObjectsV2Output, error)
+	describeDBInstances   func(*rds.DescribeDBInstancesInput) (*rds.DescribeDBInstancesOutput, error)
+	describeParameters    func(*ssm.DescribeParametersInput) (*ssm.DescribeParametersOutput, error)
+	listSecrets           func(*secretsmanager.ListSecretsInput) (*secretsmanager.ListSecretsOutput, error)
+	getSecretValue        func(*secretsmanager.GetSecretValueInput) (*secretsmanager.GetSecretValueOutput, error)
+	listHostedZones       func(*route53.ListHostedZonesInput) (*route53.ListHostedZonesOutput, error)
+	getHostedZone         func(*route53.GetHostedZoneInput) (*route53.GetHostedZoneOutput, error)
+	listRecordSets        func(*route53.ListResourceRecordSetsInput) (*route53.ListResourceRecordSetsOutput, error)
+	listCertificates      func(*acm.ListCertificatesInput) (*acm.ListCertificatesOutput, error)
+	describeCertificate   func(*acm.DescribeCertificateInput) (*acm.DescribeCertificateOutput, error)
+	describeLBs           func(*elasticloadbalancingv2.DescribeLoadBalancersInput) (*elasticloadbalancingv2.DescribeLoadBalancersOutput, error)
+	describeListeners     func(*elasticloadbalancingv2.DescribeListenersInput) (*elasticloadbalancingv2.DescribeListenersOutput, error)
+	describeListenerCerts func(*elasticloadbalancingv2.DescribeListenerCertificatesInput) (*elasticloadbalancingv2.DescribeListenerCertificatesOutput, error)
+	describeRules         func(*elasticloadbalancingv2.DescribeRulesInput) (*elasticloadbalancingv2.DescribeRulesOutput, error)
+	describeLimits        func(*elasticloadbalancingv2.DescribeAccountLimitsInput) (*elasticloadbalancingv2.DescribeAccountLimitsOutput, error)
 }
 
 func (f *fake) GetCallerIdentity(_ context.Context, in *sts.GetCallerIdentityInput, _ ...func(*sts.Options)) (*sts.GetCallerIdentityOutput, error) {
@@ -107,7 +123,7 @@ func (f *fake) GetSecretValue(_ context.Context, in *secretsmanager.GetSecretVal
 }
 
 func newFake(f *fake) *Client {
-	return &Client{sts: f, ec2: f, ecs: f, ecr: f, codedeploy: f, logs: f, s3: f, rds: f, ssm: f, secretsmanager: f}
+	return &Client{sts: f, ec2: f, ecs: f, ecr: f, codedeploy: f, logs: f, s3: f, rds: f, ssm: f, secretsmanager: f, route53: f, acm: f, elb: f}
 }
 
 var ctx = context.Background()
@@ -706,5 +722,197 @@ func TestGetSecretValueErrors(t *testing.T) {
 func TestSecretMetadataHasNoValueField(t *testing.T) {
 	if _, ok := reflect.TypeOf(Secret{}).FieldByNameFunc(func(n string) bool { return strings.Contains(n, "Value") || n == "SecretString" }); ok {
 		t.Error("Secret must not carry a value")
+	}
+}
+
+func (f *fake) ListHostedZones(_ context.Context, in *route53.ListHostedZonesInput, _ ...func(*route53.Options)) (*route53.ListHostedZonesOutput, error) {
+	return f.listHostedZones(in)
+}
+func (f *fake) GetHostedZone(_ context.Context, in *route53.GetHostedZoneInput, _ ...func(*route53.Options)) (*route53.GetHostedZoneOutput, error) {
+	return f.getHostedZone(in)
+}
+func (f *fake) ListResourceRecordSets(_ context.Context, in *route53.ListResourceRecordSetsInput, _ ...func(*route53.Options)) (*route53.ListResourceRecordSetsOutput, error) {
+	return f.listRecordSets(in)
+}
+func (f *fake) ListCertificates(_ context.Context, in *acm.ListCertificatesInput, _ ...func(*acm.Options)) (*acm.ListCertificatesOutput, error) {
+	return f.listCertificates(in)
+}
+func (f *fake) DescribeCertificate(_ context.Context, in *acm.DescribeCertificateInput, _ ...func(*acm.Options)) (*acm.DescribeCertificateOutput, error) {
+	return f.describeCertificate(in)
+}
+func (f *fake) DescribeLoadBalancers(_ context.Context, in *elasticloadbalancingv2.DescribeLoadBalancersInput, _ ...func(*elasticloadbalancingv2.Options)) (*elasticloadbalancingv2.DescribeLoadBalancersOutput, error) {
+	return f.describeLBs(in)
+}
+func (f *fake) DescribeListeners(_ context.Context, in *elasticloadbalancingv2.DescribeListenersInput, _ ...func(*elasticloadbalancingv2.Options)) (*elasticloadbalancingv2.DescribeListenersOutput, error) {
+	return f.describeListeners(in)
+}
+func (f *fake) DescribeListenerCertificates(_ context.Context, in *elasticloadbalancingv2.DescribeListenerCertificatesInput, _ ...func(*elasticloadbalancingv2.Options)) (*elasticloadbalancingv2.DescribeListenerCertificatesOutput, error) {
+	return f.describeListenerCerts(in)
+}
+func (f *fake) DescribeRules(_ context.Context, in *elasticloadbalancingv2.DescribeRulesInput, _ ...func(*elasticloadbalancingv2.Options)) (*elasticloadbalancingv2.DescribeRulesOutput, error) {
+	return f.describeRules(in)
+}
+func (f *fake) DescribeAccountLimits(_ context.Context, in *elasticloadbalancingv2.DescribeAccountLimitsInput, _ ...func(*elasticloadbalancingv2.Options)) (*elasticloadbalancingv2.DescribeAccountLimitsOutput, error) {
+	return f.describeLimits(in)
+}
+
+func TestRoute53HostedZones(t *testing.T) {
+	calls := 0
+	c := newFake(&fake{
+		listHostedZones: func(in *route53.ListHostedZonesInput) (*route53.ListHostedZonesOutput, error) {
+			calls++
+			if calls == 1 {
+				return &route53.ListHostedZonesOutput{IsTruncated: true, NextMarker: ptr("m"), HostedZones: []r53types.HostedZone{
+					{Id: ptr("/hostedzone/Z1"), Name: ptr("a.example.com."), ResourceRecordSetCount: ptr(int64(5)), Config: &r53types.HostedZoneConfig{PrivateZone: true, Comment: ptr("c")}},
+				}}, nil
+			}
+			if in.Marker == nil || *in.Marker != "m" {
+				t.Errorf("marker %v", in.Marker)
+			}
+			return &route53.ListHostedZonesOutput{HostedZones: []r53types.HostedZone{{Id: ptr("/hostedzone/Z2"), Name: ptr("b.")}}}, nil
+		},
+		getHostedZone: func(in *route53.GetHostedZoneInput) (*route53.GetHostedZoneOutput, error) {
+			if *in.Id != "Z1" {
+				t.Errorf("id %s", *in.Id)
+			}
+			return &route53.GetHostedZoneOutput{HostedZone: &r53types.HostedZone{Id: ptr("/hostedzone/Z1"), Name: ptr("a.")},
+				DelegationSet: &r53types.DelegationSet{NameServers: []string{"ns1"}}}, nil
+		},
+	})
+	zs, err := c.ListRoute53HostedZones(ctx, 0)
+	if err != nil || len(zs) != 2 || zs[0].ID != "Z1" || !zs[0].Private || zs[0].RecordCount != 5 || zs[0].Comment != "c" || zs[1].ID != "Z2" {
+		t.Fatalf("got %+v %v", zs, err)
+	}
+	z, err := c.GetRoute53HostedZone(ctx, "/hostedzone/Z1")
+	if err != nil || z.ID != "Z1" || !reflect.DeepEqual(z.NameServers, []string{"ns1"}) {
+		t.Errorf("got %+v %v", z, err)
+	}
+}
+
+func TestListRoute53Records(t *testing.T) {
+	ttl := int64(60)
+	c := newFake(&fake{listRecordSets: func(in *route53.ListResourceRecordSetsInput) (*route53.ListResourceRecordSetsOutput, error) {
+		if *in.HostedZoneId != "Z1" || in.StartRecordName == nil || *in.StartRecordName != "x.example.com." {
+			t.Errorf("input %+v", in)
+		}
+		return &route53.ListResourceRecordSetsOutput{ResourceRecordSets: []r53types.ResourceRecordSet{
+			{Name: ptr("x.example.com."), Type: r53types.RRTypeA, AliasTarget: &r53types.AliasTarget{DNSName: ptr("alb.amazonaws.com.")}},
+			{Name: ptr("x.example.com."), Type: r53types.RRTypeTxt, TTL: &ttl, ResourceRecords: []r53types.ResourceRecord{{Value: ptr("\"v\"")}}},
+			{Name: ptr("y.example.com."), Type: r53types.RRTypeA},
+		}}, nil
+	}})
+	got, err := c.ListRoute53Records(ctx, "/hostedzone/Z1", "A", "X.example.com", 0)
+	if err != nil || len(got) != 1 || got[0].Alias != "alb.amazonaws.com." || got[0].TTL != nil {
+		t.Errorf("got %+v %v", got, err)
+	}
+	got, err = c.ListRoute53Records(ctx, "Z1", "", "x.example.com.", 0)
+	if err != nil || len(got) != 2 || got[1].TTL == nil || *got[1].TTL != 60 || got[1].Values[0] != "\"v\"" {
+		t.Errorf("got %+v %v", got, err)
+	}
+}
+
+func TestACM(t *testing.T) {
+	na := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
+	c := newFake(&fake{
+		listCertificates: func(in *acm.ListCertificatesInput) (*acm.ListCertificatesOutput, error) {
+			if !reflect.DeepEqual(in.CertificateStatuses, []acmtypes.CertificateStatus{"ISSUED"}) {
+				t.Errorf("statuses %v", in.CertificateStatuses)
+			}
+			return &acm.ListCertificatesOutput{CertificateSummaryList: []acmtypes.CertificateSummary{
+				{CertificateArn: ptr("arn:c"), DomainName: ptr("*.example.com"), Status: acmtypes.CertificateStatusIssued, NotAfter: &na},
+			}}, nil
+		},
+		describeCertificate: func(in *acm.DescribeCertificateInput) (*acm.DescribeCertificateOutput, error) {
+			return &acm.DescribeCertificateOutput{Certificate: &acmtypes.CertificateDetail{
+				CertificateArn: in.CertificateArn, DomainName: ptr("*.example.com"), Status: acmtypes.CertificateStatusIssued,
+				SubjectAlternativeNames: []string{"*.example.com", "example.com"}, InUseBy: []string{"arn:listener"}, NotAfter: &na,
+			}}, nil
+		},
+	})
+	l, err := c.ListACMCertificates(ctx, []string{"ISSUED"}, 0)
+	if err != nil || len(l) != 1 || l[0].Status != "ISSUED" || l[0].NotAfter == nil {
+		t.Errorf("got %+v %v", l, err)
+	}
+	d, err := c.DescribeACMCertificate(ctx, "arn:c")
+	if err != nil || len(d.SANs) != 2 || d.InUseBy[0] != "arn:listener" {
+		t.Errorf("got %+v %v", d, err)
+	}
+	c2 := newFake(&fake{listCertificates: func(in *acm.ListCertificatesInput) (*acm.ListCertificatesOutput, error) {
+		if len(in.CertificateStatuses) < 2 {
+			t.Errorf("default must request all statuses: %v", in.CertificateStatuses)
+		}
+		return &acm.ListCertificatesOutput{}, nil
+	}})
+	if _, err := c2.ListACMCertificates(ctx, nil, 0); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestELB(t *testing.T) {
+	calls := 0
+	c := newFake(&fake{
+		describeLBs: func(*elasticloadbalancingv2.DescribeLoadBalancersInput) (*elasticloadbalancingv2.DescribeLoadBalancersOutput, error) {
+			return &elasticloadbalancingv2.DescribeLoadBalancersOutput{LoadBalancers: []elbtypes.LoadBalancer{
+				{LoadBalancerArn: ptr("arn:lb"), LoadBalancerName: ptr("alb"), DNSName: ptr("alb.x"), Type: elbtypes.LoadBalancerTypeEnumApplication,
+					State: &elbtypes.LoadBalancerState{Code: elbtypes.LoadBalancerStateEnumActive}},
+			}}, nil
+		},
+		describeListeners: func(in *elasticloadbalancingv2.DescribeListenersInput) (*elasticloadbalancingv2.DescribeListenersOutput, error) {
+			if *in.LoadBalancerArn != "arn:lb" {
+				t.Errorf("lb %s", *in.LoadBalancerArn)
+			}
+			return &elasticloadbalancingv2.DescribeListenersOutput{Listeners: []elbtypes.Listener{{
+				ListenerArn: ptr("arn:l"), Port: ptr(int32(443)), Protocol: elbtypes.ProtocolEnumHttps,
+				Certificates:   []elbtypes.Certificate{{CertificateArn: ptr("arn:cert"), IsDefault: ptr(true)}},
+				DefaultActions: []elbtypes.Action{{Type: elbtypes.ActionTypeEnumFixedResponse, FixedResponseConfig: &elbtypes.FixedResponseActionConfig{StatusCode: ptr("404")}}},
+			}}}, nil
+		},
+		describeListenerCerts: func(*elasticloadbalancingv2.DescribeListenerCertificatesInput) (*elasticloadbalancingv2.DescribeListenerCertificatesOutput, error) {
+			return &elasticloadbalancingv2.DescribeListenerCertificatesOutput{Certificates: []elbtypes.Certificate{
+				{CertificateArn: ptr("arn:cert"), IsDefault: ptr(true)}, {CertificateArn: ptr("arn:cert2"), IsDefault: ptr(false)}}}, nil
+		},
+		describeRules: func(in *elasticloadbalancingv2.DescribeRulesInput) (*elasticloadbalancingv2.DescribeRulesOutput, error) {
+			calls++
+			if calls == 1 {
+				return &elasticloadbalancingv2.DescribeRulesOutput{NextMarker: ptr("m"), Rules: []elbtypes.Rule{{
+					RuleArn: ptr("arn:r1"), Priority: ptr("10"),
+					Conditions: []elbtypes.RuleCondition{{Field: ptr("host-header"), HostHeaderConfig: &elbtypes.HostHeaderConditionConfig{Values: []string{"a.example.com"}}}},
+					Actions:    []elbtypes.Action{{Type: elbtypes.ActionTypeEnumForward, TargetGroupArn: ptr("arn:tg")}},
+				}}}, nil
+			}
+			return &elasticloadbalancingv2.DescribeRulesOutput{Rules: []elbtypes.Rule{{RuleArn: ptr("arn:rd"), Priority: ptr("default"), IsDefault: ptr(true)}}}, nil
+		},
+		describeLimits: func(*elasticloadbalancingv2.DescribeAccountLimitsInput) (*elasticloadbalancingv2.DescribeAccountLimitsOutput, error) {
+			return &elasticloadbalancingv2.DescribeAccountLimitsOutput{Limits: []elbtypes.Limit{{Name: ptr("rules-per-application-load-balancer"), Max: ptr("100")}}}, nil
+		},
+	})
+	lbs, err := c.ListELBLoadBalancers(ctx, 0)
+	if err != nil || len(lbs) != 1 || lbs[0].State != "active" || lbs[0].Type != "application" {
+		t.Errorf("lbs %+v %v", lbs, err)
+	}
+	ls, err := c.ListELBListeners(ctx, "arn:lb")
+	if err != nil || len(ls) != 1 || ls[0].Port != 443 || ls[0].Protocol != "HTTPS" || ls[0].DefaultCertificateARN != "arn:cert" || ls[0].DefaultActions[0] != "fixed-response 404" {
+		t.Errorf("listeners %+v %v", ls, err)
+	}
+	cs, err := c.ListELBListenerCertificates(ctx, "arn:l")
+	if err != nil || len(cs) != 2 || !cs[0].Default || cs[1].Default {
+		t.Errorf("certs %+v %v", cs, err)
+	}
+	rs, err := c.ListELBRules(ctx, "arn:l")
+	if err != nil || len(rs) != 2 || rs[0].Conditions[0] != "host-header=a.example.com" || rs[0].Actions[0] != "forward arn:tg" || !rs[1].IsDefault {
+		t.Errorf("rules %+v %v", rs, err)
+	}
+	lim, err := c.GetELBAccountLimits(ctx)
+	if err != nil || len(lim) != 1 || lim[0].Max != "100" {
+		t.Errorf("limits %+v %v", lim, err)
+	}
+}
+
+func TestELBAccessDeniedIsAuth(t *testing.T) {
+	c := newFake(&fake{describeLimits: func(*elasticloadbalancingv2.DescribeAccountLimitsInput) (*elasticloadbalancingv2.DescribeAccountLimitsOutput, error) {
+		return nil, &smithy.GenericAPIError{Code: "AccessDenied", Message: "no"}
+	}})
+	if _, err := c.GetELBAccountLimits(ctx); !IsAuth(err) {
+		t.Errorf("want auth error, got %v", err)
 	}
 }

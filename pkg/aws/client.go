@@ -9,12 +9,15 @@ import (
 
 	awssdk "github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/service/acm"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs"
 	"github.com/aws/aws-sdk-go-v2/service/codedeploy"
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
 	"github.com/aws/aws-sdk-go-v2/service/ecr"
 	"github.com/aws/aws-sdk-go-v2/service/ecs"
+	"github.com/aws/aws-sdk-go-v2/service/elasticloadbalancingv2"
 	"github.com/aws/aws-sdk-go-v2/service/rds"
+	"github.com/aws/aws-sdk-go-v2/service/route53"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
@@ -57,6 +60,22 @@ type (
 	ssmAPI interface {
 		DescribeParameters(context.Context, *ssm.DescribeParametersInput, ...func(*ssm.Options)) (*ssm.DescribeParametersOutput, error)
 	}
+	route53API interface {
+		ListHostedZones(context.Context, *route53.ListHostedZonesInput, ...func(*route53.Options)) (*route53.ListHostedZonesOutput, error)
+		GetHostedZone(context.Context, *route53.GetHostedZoneInput, ...func(*route53.Options)) (*route53.GetHostedZoneOutput, error)
+		ListResourceRecordSets(context.Context, *route53.ListResourceRecordSetsInput, ...func(*route53.Options)) (*route53.ListResourceRecordSetsOutput, error)
+	}
+	acmAPI interface {
+		ListCertificates(context.Context, *acm.ListCertificatesInput, ...func(*acm.Options)) (*acm.ListCertificatesOutput, error)
+		DescribeCertificate(context.Context, *acm.DescribeCertificateInput, ...func(*acm.Options)) (*acm.DescribeCertificateOutput, error)
+	}
+	elbAPI interface {
+		DescribeLoadBalancers(context.Context, *elasticloadbalancingv2.DescribeLoadBalancersInput, ...func(*elasticloadbalancingv2.Options)) (*elasticloadbalancingv2.DescribeLoadBalancersOutput, error)
+		DescribeListeners(context.Context, *elasticloadbalancingv2.DescribeListenersInput, ...func(*elasticloadbalancingv2.Options)) (*elasticloadbalancingv2.DescribeListenersOutput, error)
+		DescribeListenerCertificates(context.Context, *elasticloadbalancingv2.DescribeListenerCertificatesInput, ...func(*elasticloadbalancingv2.Options)) (*elasticloadbalancingv2.DescribeListenerCertificatesOutput, error)
+		DescribeRules(context.Context, *elasticloadbalancingv2.DescribeRulesInput, ...func(*elasticloadbalancingv2.Options)) (*elasticloadbalancingv2.DescribeRulesOutput, error)
+		DescribeAccountLimits(context.Context, *elasticloadbalancingv2.DescribeAccountLimitsInput, ...func(*elasticloadbalancingv2.Options)) (*elasticloadbalancingv2.DescribeAccountLimitsOutput, error)
+	}
 	secretsmanagerAPI interface {
 		ListSecrets(context.Context, *secretsmanager.ListSecretsInput, ...func(*secretsmanager.Options)) (*secretsmanager.ListSecretsOutput, error)
 		GetSecretValue(context.Context, *secretsmanager.GetSecretValueInput, ...func(*secretsmanager.Options)) (*secretsmanager.GetSecretValueOutput, error)
@@ -75,7 +94,7 @@ type Options struct {
 }
 
 // Client is a read-only AWS client over STS, EC2, ECS, ECR, CodeDeploy,
-// CloudWatch Logs, S3, RDS, SSM and Secrets Manager. It reads a secret value
+// CloudWatch Logs, S3, RDS, SSM, Secrets Manager, Route 53, ACM and ELBv2. It reads a secret value
 // only through an explicit GetSecretValue call (never SSM parameter values or
 // S3 object bodies) and provides no write call. Credentials are the static keys
 // given to New; the environment, ~/.aws, SSO and instance roles are never
@@ -91,6 +110,9 @@ type Client struct {
 	rds            rdsAPI
 	ssm            ssmAPI
 	secretsmanager secretsmanagerAPI
+	route53        route53API
+	acm            acmAPI
+	elb            elbAPI
 }
 
 // New builds a Client from static credentials. It makes no AWS call. A
@@ -117,6 +139,9 @@ func newFromConfig(cfg awssdk.Config) *Client {
 		rds:            rds.NewFromConfig(cfg),
 		ssm:            ssm.NewFromConfig(cfg),
 		secretsmanager: secretsmanager.NewFromConfig(cfg),
+		route53:        route53.NewFromConfig(cfg),
+		acm:            acm.NewFromConfig(cfg),
+		elb:            elasticloadbalancingv2.NewFromConfig(cfg),
 	}
 }
 
