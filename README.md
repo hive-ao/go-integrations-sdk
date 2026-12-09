@@ -1,6 +1,6 @@
 # go-integrations-sdk
 
-사내 도구들이 공통으로 쓰는 외부 시스템 연동 클라이언트를 모아둔 멀티 모듈 저장소다(GitHub `hive-ao` 조직의 비공개 저장소). `go-dooray-cli`/`go-dooray-hub`(agent)에 중복 구현되어 있던 Dooray API 클라이언트, `go-gitlab-cli`/agent에 중복 구현되어 있던 GitLab API 클라이언트를 통합했다. 향후 다른 연동도 이 저장소 아래 패키지로 추가한다.
+사내 도구들이 공통으로 쓰는 외부 시스템 연동 클라이언트를 모아둔 멀티 모듈 저장소다(GitHub `hive-ao` 조직의 공개 저장소, MIT 라이선스). `go-dooray-cli`/`go-dooray-hub`(agent)에 중복 구현되어 있던 Dooray API 클라이언트, `go-gitlab-cli`/agent에 중복 구현되어 있던 GitLab API 클라이언트를 통합했다. 향후 다른 연동도 이 저장소 아래 패키지로 추가한다.
 
 ## 구조
 
@@ -35,13 +35,7 @@ go get github.com/hive-ao/go-integrations-sdk/pkg/kafka@latest
 go get github.com/hive-ao/go-integrations-sdk/pkg/slack@latest
 ```
 
-hive-ao GitHub(비공개 저장소)라 아래 설정이 먼저 필요하다.
-
-```
-go env -w GOPRIVATE=github.com/hive-ao/*
-```
-
-git 인증은 GitHub 자격증명(로컬은 `gh auth login` 또는 Keychain의 HTTPS 자격증명)을 그대로 쓴다. CI처럼 로컬 자격증명이 없는 환경은 hive-ao 저장소 read 권한 토큰(PAT 또는 GitHub App 토큰)으로 `git config --global url."https://x-access-token:${SDK_GITHUB_TOKEN}@github.com/hive-ao/".insteadOf "https://github.com/hive-ao/"`를 설정한다 — 소비 프로젝트의 CI 설정을 참고한다. GitHub Actions의 기본 `GITHUB_TOKEN`은 다른 private 저장소를 읽지 못하므로 별도 토큰이 필요하다.
+공개 저장소라 별도 설정 없이 `go get`으로 받는다. 이 저장소를 비공개로 되돌리거나 다른 비공개 모듈과 함께 쓰는 환경에서만 `GOPRIVATE`와 토큰 설정이 필요하다.
 
 ## 개발
 
