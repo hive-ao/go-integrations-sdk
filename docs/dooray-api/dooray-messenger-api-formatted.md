@@ -195,6 +195,44 @@
 - 404
 - 500
 
+### GET /messenger/v1/channels/{channel-id}/logs (문서 외, 실측)
+
+공식 문서에 없는 엔드포인트다. 2026-12-11에 개인 토큰으로 실제 호출해 확인했다(채널 30개, direct·private). 공식 보증이 없으므로 동작이 바뀔 수 있다.
+
+- **Method**: `GET`
+- **Path**: `/messenger/v1/channels/{channel-id}/logs` — `{channel-id}`는 채널 목록의 채널 id 또는 메시지의 `thread.channelId`(스레드 채널은 채널 목록에 없지만 같은 경로로 읽힌다)
+- **설명**: 대화방의 메시지를 조회한다. 기본은 가장 최근 메시지부터 `seq` 내림차순이다.
+
+#### Request
+
+- Query
+    - `size`: 한 번에 받을 건수. 생략·0 이하는 50, 1000을 넘으면 1000으로 잘린다. 숫자가 아니면 500(`SERVER_GENERAL_ERROR`).
+    - `logId`: 커서가 되는 메시지 id. 그 메시지는 결과에 들지 않는다. 기본(`direction` 생략)은 그보다 **오래된** 메시지를 최신순으로 준다.
+    - `direction`: `next`(대소문자 무시)면 `logId`보다 **새로운** 메시지를 오래된 순으로 준다. `logId` 없이는 효과가 없다. 그 밖의 값은 무시된다.
+- 시각 기준으로 거르는 인자는 없다(`from`·`since`·`after`·`startDate`·`sentAt` 등 시각 이름과 `order`·`sort`·`limit`·`count`·`page`·`seq` 계열을 시험했으나 모두 무시된다). 시각 기준은 `sentAt`으로 클라이언트가 거른다.
+
+#### Response
+
+- Body
+    - `header`: `isSuccessful`, `resultCode`, `resultMessage`
+    - `hasMore`: 요청한 방향으로 더 있는가
+    - `result[]`: `id`(문자열), `seq`(숫자), `type`, `flags`, `sender`, `sentAt`, `text`와, 있을 때만 `attachments`·`file`·`reactions`·`thread`·`originalLog`·`customName`·`customIconUrl`
+- `type`: `NORMAL`·`REPLY`·`FILE`·`FORWARD`·`STICKER`·`SYSTEM`·`WEBHOOK`. `flags`: `NORMAL`·`MODIFIED`. 모든 유형에 `text`가 있다.
+- `sender`: `type`(`member`), `member.organizationMemberId`. `SYSTEM`에는 `sender.type`이 없다.
+- `sentAt`: ISO 8601 + 오프셋(`+09:00`) 문자열.
+- `attachments[]`: `title`, `titleLink`, `text`, `color`, `description`, `imageUrl`, `onlyImageUrl`, `tagColor`, `fields[]`(`title`, `value`, `short`). 웹훅 메시지의 카드 내용이 여기에 있다.
+- `file`: `id`, `fileName`, `fileSize`, `mimeType`, `title`, `memberId`, `tenantId`, `createdAt`, `updatedAt`, `expireAt`, `drmEncryptType`, `forbiddenExtensionFlag`, `imageExifRotation`, `thumbsJson`.
+- `reactions[]`: `id`, `value`, `count`, `memberIds[]`.
+- `thread`: `channelId`, `lastUpdatedAt`(숫자), `totalCount`(문자열).
+- `originalLog`: `id` — `REPLY`·`FORWARD`의 원본 메시지.
+- 멘션은 별도 칸이 없고 `text` 안의 `[@이름](dooray://<tenant-id>/members/<organizationMemberId> "member")` 꼴이다(제목은 `member`·`admin`). 채널 멘션은 `dooray://<tenant-id>/channels/<id> "channel"` 꼴이다. 내 `organizationMemberId`는 채널 목록 `result[].me.member.organizationMemberId`에 있다.
+- 알 수 없는 `logId`는 HTTP 200에 `header.isSuccessful=false`, `resultCode=-300308`(`CHANNEL_LOG_NOT_EXISTS_ERROR`)와 빈 `result`로 온다. 숫자 범위를 넘는 `logId`는 HTTP 500.
+
+#### HTTP Status
+
+- 200
+- 500
+
 ### PUT /messenger/v1/channels/{channel-id}/logs/{log-id}
 
 - **Method**: `PUT`

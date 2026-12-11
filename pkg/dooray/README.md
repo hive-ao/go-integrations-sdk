@@ -145,6 +145,10 @@ Dooray REST API에는 휴지통 파일 영구삭제, 공유링크 삭제 엔드�
 | `ListMessengerChannels() ([]MessengerChannel, error)` | 내가 속한 채널 목록 조회 |
 | `SendChannelMessage(channelID, text string) (string, error)` | 채널에 메시지 전송. `SetSendPacing`으로 대량 발송 속도 제한 가능 |
 | `SendDirectMessage(organizationMemberID, text string) (string, error)` | 1:1 다이렉트 메시지 전송(페이싱 대상 아님) |
+| `ListChannelMessages(channelID string, opts ListChannelMessagesOptions) (MessengerMessagePage, error)` | 채널(또는 스레드 채널)의 메시지 한 쪽 조회. 기본은 최신순 `Size`건(생략 시 서버 기본 50, 최대 1000), `BeforeID`는 그 메시지보다 오래된 것(최신순), `AfterID`는 더 새로운 것(오래된 순). `HasMore`로 같은 방향에 더 있는지 알 수 있다. 알 수 없는 ID는 `*APIError`(HTTP 200이어도 `isSuccessful=false`면 오류로 돌려준다) |
+| `ListChannelMessagesSince(channelID string, since time.Time, limit int) ([]MessengerMessage, error)` | `since` 이후(`sentAt` 기준, 같은 시각 포함) 메시지를 오래된 순으로 최대 `limit`건(넘으면 최신 `limit`건). 서버에 시각 필터가 없어 최신부터 거슬러 올라가며 읽고, 1000건당 한 번 호출한다. 결과가 정확히 `limit`건이면 더 있을 수 있다 |
+
+`MessengerMessage`에는 `ID`·`Seq`·`Type`(`NORMAL`·`REPLY`·`FILE`·`FORWARD`·`STICKER`·`SYSTEM`·`WEBHOOK`)·`Flags`(`MODIFIED`면 수정됨)·`SenderMemberID`·`SentAt`·`Text`가 있고, 있을 때만 `ThreadChannelID`(스레드 메시지는 이 값을 `channelID`로 넘겨 읽는다)·`ThreadTotalCount`·`OriginalLogID`(답장·전달 원본)·`FileName`·`Attachments`(웹훅 카드)가 채워진다. 두레이는 멘션 칸을 따로 주지 않아 `Text`의 멘션 표기에서 읽은 `MentionedMemberIDs`(채널 멘션 제외)를 준다 — 나를 언급한 메시지는 `GetMe().ID`(내 `organizationMemberId`)가 여기 있는지로 가른다. DM 여부는 채널의 `Type == "direct"`로 가른다. 메시지 조회 엔드포인트는 두레이 공식 문서에 없는 경로를 실측한 것이다(`docs/dooray-api/dooray-messenger-api-formatted.md`).
 
 ### 멤버 (member.go)
 

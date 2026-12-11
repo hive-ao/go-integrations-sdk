@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-11 (pkg/dooray)
+
+메신저 채널 메시지 읽기 추가 — `ListChannelMessages`(`BeforeID`·`AfterID`·`Size`, `HasMore`)·`ListChannelMessagesSince`(`since` 이후 `limit`건), `MessengerMessage`·`MessengerMessagePage`. 공식 문서에 없는 `GET /messenger/v1/channels/{id}/logs`를 실측해 감쌌다. 기존 함수는 그대로다. 상세는 `changelog/20261211.md`. 버전 미발행.
+
 ## 2026-11-12 (범용 호출 경로 호스트 탈출 차단 — 9개 패키지)
 
 `Raw`·`Call`이 `//`로 시작하거나 `\`를 포함하는 경로를 요청 없이 거부하고, 조립된 최종 URL의 스킴·호스트가 기반 URL과 다르면 요청 없이 오류를 돌려준다(`///other.host/x`가 인증 헤더와 함께 다른 호스트로 가던 문제). cloudflare `Client`는 기반 URL을 보관한다. 상세는 `changelog/20261112.md`. 버전 미발행.
