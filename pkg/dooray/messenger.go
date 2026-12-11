@@ -167,11 +167,18 @@ type MessengerMessage struct {
 	Attachments []MessengerAttachment
 }
 
-// MessengerMessagePage is one page of ListChannelMessages.
+// MessengerMessagePage is a list of messages returned by ListChannelMessages
+// (one page) and ListChannelMessagesSince (up to its limit).
 type MessengerMessagePage struct {
 	Messages []MessengerMessage
-	// HasMore reports whether more messages exist in the direction of the
-	// request: older ones for the default and BeforeID, newer ones for AfterID.
+	// HasMore means different things per function.
+	//
+	// ListChannelMessages: more messages exist in the direction of the
+	// request — older ones for the default and BeforeID, newer ones for AfterID.
+	//
+	// ListChannelMessagesSince: more messages sent at or after since exist
+	// beyond the limit, older than Messages[0]. It is false when exactly limit
+	// messages qualify.
 	HasMore bool
 }
 
@@ -305,38 +312,52 @@ func (c *Client) ListChannelMessages(channelID string, opts ListChannelMessagesO
 
 // ListChannelMessagesSince returns the messages of a channel sent at or after
 // since, oldest first, at most limit of them (the newest ones when more
-// qualify). A result of exactly limit messages may therefore be incomplete.
+// qualify). Unlike in ListChannelMessages, the page's HasMore reports whether
+// further qualifying messages exist beyond the limit — older than the first
+// returned one — so a caller can tell a complete result from a cut-off one. It
+// is false when exactly limit messages qualify.
 //
 // The messenger endpoint has no time filter, so this pages backwards from the
 // newest message until it passes since; it makes one request per up to 1000
-// messages read. limit must be positive.
-func (c *Client) ListChannelMessagesSince(channelID string, since time.Time, limit int) ([]MessengerMessage, error) {
+// messages read, plus one single-message request when limit messages were found
+// and the server has older ones, to see whether the next one still qualifies.
+// limit must be positive.
+func (c *Client) ListChannelMessagesSince(channelID string, since time.Time, limit int) (MessengerMessagePage, error) {
 	if limit <= 0 {
-		return nil, errors.New("list channel messages since: limit must be positive")
+		return MessengerMessagePage{}, errors.New("list channel messages since: limit must be positive")
 	}
 	var out []MessengerMessage // newest first while collecting
+	hasMore := false
 	beforeID := ""
 collect:
-	for len(out) < limit {
+	for {
+		// With limit messages in hand, read one more: if it qualifies, the
+		// result is cut off.
 		page, err := c.ListChannelMessages(channelID, ListChannelMessagesOptions{
-			Size:     min(limit-len(out), maxMessengerLogsSize),
+			Size:     min(max(limit-len(out), 1), maxMessengerLogsSize),
 			BeforeID: beforeID,
 		})
 		if err != nil {
-			return nil, err
+			return MessengerMessagePage{}, err
 		}
 		for _, m := range page.Messages {
 			sent, err := time.Parse(time.RFC3339, m.SentAt)
 			if err != nil {
-				return nil, fmt.Errorf("list channel messages since: parse sentAt of message %s: %w", m.ID, err)
+				return MessengerMessagePage{}, fmt.Errorf("list channel messages since: parse sentAt of message %s: %w", m.ID, err)
 			}
 			if sent.Before(since) {
 				break collect
 			}
-			out = append(out, m)
 			if len(out) == limit {
+				hasMore = true
 				break collect
 			}
+			out = append(out, m)
+		}
+		if len(out) == limit && since.IsZero() {
+			// Every message qualifies, so the server's own flag answers.
+			hasMore = page.HasMore
+			break
 		}
 		if !page.HasMore || len(page.Messages) == 0 {
 			break
@@ -346,7 +367,7 @@ collect:
 	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
 		out[i], out[j] = out[j], out[i]
 	}
-	return out, nil
+	return MessengerMessagePage{Messages: out, HasMore: hasMore}, nil
 }
 
 // mentionedMemberIDs returns the distinct organizationMemberIds mentioned in

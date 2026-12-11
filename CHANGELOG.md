@@ -2,7 +2,7 @@
 
 ## 2026-12-11 (pkg/dooray)
 
-메신저 채널 메시지 읽기 추가 — `ListChannelMessages`(`BeforeID`·`AfterID`·`Size`, `HasMore`)·`ListChannelMessagesSince`(`since` 이후 `limit`건), `MessengerMessage`·`MessengerMessagePage`. 공식 문서에 없는 `GET /messenger/v1/channels/{id}/logs`를 실측해 감쌌다. 기존 함수는 그대로다. 상세는 `changelog/20261211.md`. 버전 미발행.
+메신저 채널 메시지 읽기 추가 — `ListChannelMessages`(`BeforeID`·`AfterID`·`Size`, `HasMore`)·`ListChannelMessagesSince`(`since` 이후 `limit`건, `MessengerMessagePage`로 돌려주고 `HasMore`가 「`limit`건 밖에 더 있다」를 알린다), `MessengerMessage`·`MessengerMessagePage`. 공식 문서에 없는 `GET /messenger/v1/channels/{id}/logs`를 실측해 감쌌다. 기존 함수는 그대로다. 상세는 `changelog/20261211.md`. 버전 미발행.
 
 ## 2026-11-12 (범용 호출 경로 호스트 탈출 차단 — 9개 패키지)
 

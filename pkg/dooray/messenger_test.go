@@ -227,8 +227,8 @@ func TestListChannelMessagesSincePagesBackUntilSince(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"m3", "m4", "m5", "m6"}; !reflect.DeepEqual(ids(got), want) {
-		t.Fatalf("ids = %v, want %v (oldest first)", ids(got), want)
+	if want := []string{"m3", "m4", "m5", "m6"}; !reflect.DeepEqual(ids(got.Messages), want) {
+		t.Fatalf("ids = %v, want %v (oldest first)", ids(got.Messages), want)
 	}
 	wantQueries := []url.Values{
 		{"size": {"5"}},
@@ -254,8 +254,8 @@ func TestListChannelMessagesSinceStopsAtLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"m5", "m6"}; !reflect.DeepEqual(ids(got), want) {
-		t.Fatalf("ids = %v, want %v (the newest two, oldest first)", ids(got), want)
+	if want := []string{"m5", "m6"}; !reflect.DeepEqual(ids(got.Messages), want) {
+		t.Fatalf("ids = %v, want %v (the newest two, oldest first)", ids(got.Messages), want)
 	}
 	if len(queries) != 1 {
 		t.Fatalf("requests = %d, want 1", len(queries))
@@ -276,8 +276,8 @@ func TestListChannelMessagesSinceStopsWhenNoMoreHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"m1", "m2"}; !reflect.DeepEqual(ids(got), want) {
-		t.Fatalf("ids = %v, want %v", ids(got), want)
+	if want := []string{"m1", "m2"}; !reflect.DeepEqual(ids(got.Messages), want) {
+		t.Fatalf("ids = %v, want %v", ids(got.Messages), want)
 	}
 	if len(queries) != 1 {
 		t.Fatalf("requests = %d, want 1", len(queries))
@@ -295,8 +295,100 @@ func TestListChannelMessagesSinceCapsPageSize(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 0 || len(queries) != 1 || queries[0].Get("size") != "1000" {
-		t.Fatalf("got %d messages, queries = %v", len(got), queries)
+	if len(got.Messages) != 0 || len(queries) != 1 || queries[0].Get("size") != "1000" {
+		t.Fatalf("got %d messages, queries = %v", len(got.Messages), queries)
+	}
+}
+
+func TestListChannelMessagesSinceReportsCutOffAsHasMore(t *testing.T) {
+	t.Parallel()
+
+	kst := time.FixedZone("KST", 9*3600)
+	at := func(minute int) time.Time { return time.Date(2026, 12, 11, 10, minute, 0, 0, kst) }
+	msg := func(n int) string { return logJSON(fmt.Sprintf("m%d", n), n, at(n).Format(time.RFC3339)) }
+	size := func(n string) url.Values { return url.Values{"size": {n}} }
+	sizeAfter := func(n, logID string) url.Values { return url.Values{"size": {n}, "logId": {logID}} }
+
+	tests := []struct {
+		name        string
+		pages       [][]string
+		lastIDs     []string
+		since       time.Time
+		limit       int
+		wantIDs     []string
+		wantHasMore bool
+		wantQueries []url.Values
+	}{
+		{
+			name:  "fewer than limit, history exhausted",
+			pages: [][]string{{msg(3), msg(2), msg(1)}},
+			limit: 5, wantIDs: []string{"m1", "m2", "m3"}, wantHasMore: false,
+			wantQueries: []url.Values{size("5")},
+		},
+		{
+			name:  "fewer than limit, stops at since",
+			pages: [][]string{{msg(3), msg(2)}, {msg(1)}}, lastIDs: []string{"m2"},
+			since: at(2), limit: 5, wantIDs: []string{"m2", "m3"}, wantHasMore: false,
+			wantQueries: []url.Values{size("5"), sizeAfter("3", "m2")},
+		},
+		{
+			name:  "exactly limit, history exhausted",
+			pages: [][]string{{msg(3), msg(2)}},
+			since: at(2), limit: 2, wantIDs: []string{"m2", "m3"}, wantHasMore: false,
+			wantQueries: []url.Values{size("2")},
+		},
+		{
+			name:  "exactly limit, the next message is older than since",
+			pages: [][]string{{msg(3), msg(2)}, {msg(1)}}, lastIDs: []string{"m2"},
+			since: at(2), limit: 2, wantIDs: []string{"m2", "m3"}, wantHasMore: false,
+			wantQueries: []url.Values{size("2"), sizeAfter("1", "m2")},
+		},
+		{
+			name:  "limit+1 qualify: the newest limit, oldest first",
+			pages: [][]string{{msg(3), msg(2)}, {msg(1)}}, lastIDs: []string{"m2"},
+			since: at(1), limit: 2, wantIDs: []string{"m2", "m3"}, wantHasMore: true,
+			wantQueries: []url.Values{size("2"), sizeAfter("1", "m2")},
+		},
+		{
+			name:  "cut off found on a later page",
+			pages: [][]string{{msg(4), msg(3)}, {msg(2)}, {msg(1)}}, lastIDs: []string{"m3", "m2"},
+			since: at(1), limit: 3, wantIDs: []string{"m2", "m3", "m4"}, wantHasMore: true,
+			wantQueries: []url.Values{size("3"), sizeAfter("1", "m3"), sizeAfter("1", "m2")},
+		},
+		{
+			name:  "zero since: the server's own flag answers without a probe",
+			pages: [][]string{{msg(3), msg(2)}, {msg(1)}}, lastIDs: []string{"m2"},
+			limit: 2, wantIDs: []string{"m2", "m3"}, wantHasMore: true,
+			wantQueries: []url.Values{size("2")},
+		},
+		{
+			name:  "server returns more than asked",
+			pages: [][]string{{msg(4), msg(3), msg(2), msg(1)}},
+			limit: 2, wantIDs: []string{"m3", "m4"}, wantHasMore: true,
+			wantQueries: []url.Values{size("2")},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var queries []url.Values
+			server := sinceServer(t, tt.pages, tt.lastIDs, &queries)
+			defer server.Close()
+
+			got, err := New(server.URL, "t").ListChannelMessagesSince("C1", tt.since, tt.limit)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(ids(got.Messages), tt.wantIDs) {
+				t.Errorf("ids = %v, want %v", ids(got.Messages), tt.wantIDs)
+			}
+			if got.HasMore != tt.wantHasMore {
+				t.Errorf("HasMore = %v, want %v", got.HasMore, tt.wantHasMore)
+			}
+			if !reflect.DeepEqual(queries, tt.wantQueries) {
+				t.Errorf("queries = %v, want %v", queries, tt.wantQueries)
+			}
+		})
 	}
 }
 
