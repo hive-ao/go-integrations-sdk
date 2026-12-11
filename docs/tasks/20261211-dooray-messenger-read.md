@@ -43,8 +43,16 @@
 - `pkg/dooray`에서 `go build ./...`·`go vet ./...`·`go test ./...` 통과(CI가 꺼져 있어 로컬 기준), 실 두레이 호출 없는 `httptest` 시험(`member_test.go` 꼴): 요청 경로·쿼리 인자가 옵션대로 실리고, 응답 칸이 `MessengerMessage`에 채워진다. 기존 시험도 그대로 통과.
 - README·CHANGELOG가 코드와 같은 커밋에 있다.
 
+## 태그 전 보강 — `ListChannelMessagesSince` 잘림 표시
+
+- 지금: `ListChannelMessagesSince(channelID, since, limit) ([]MessengerMessage, error)`는 `limit`에 닿아 잘려도 표시가 없다. 「정확히 limit건이면 잘렸을 수도 있다」는 doc comment뿐이라 호출자가 가를 수 없다(정확히 limit건이 전부인 경우와 같아 보인다).
+- 태그(`pkg/dooray/v0.11.0`)를 낸 뒤 반환을 바꾸면 공개 API가 깨지므로 태그 전에 고친다(논의 세션 50534683 지적, 계획자 채택).
+- 결정: 반환을 `(MessengerMessagePage, error)`로 바꾼다 — `Messages`는 지금처럼 오래된 것부터, `HasMore`는 「since 이후 메시지가 limit건 밖에 더 있다」. `ListChannelMessages`와 같은 타입이라 새 타입을 만들지 않는다. `HasMore`의 뜻이 두 함수에서 다르므로 doc comment에 각각 적는다.
+- 완료 기준: since 이후가 정확히 limit건이면 `HasMore=false`, limit+1건 이상이면 `true`, 그보다 적으면 `false` — `httptest` 시험으로 가른다. 기존 시험 그대로 통과. README·changelog 갱신.
+
 ## 진행 상태
 
 - [x] 사람: 로컬 `main` 정리(결정 답 「한다」 12-11) → 계획자가 브랜치를 자르고 이 문서를 커밋
-- [ ] 실측·구현·시험 커밋(작업자) — `#88c89727`
+- [x] 실측·구현·시험 커밋(작업자) — `#88c89727` 551d5bf. 페이지 인자는 작업자가 `BeforeID`·`AfterID`로 찾아 `ListChannelMessages(channelID, opts) (MessengerMessagePage, error)`로 냈다
+- [ ] `ListChannelMessagesSince` 잘림 표시(작업자) — 아래 「태그 전 보강」
 - [ ] PR → ff 머지 → `pkg/dooray/v0.11.0` 태그 → `#75bbf35e` 스레드에 태그 이름 전달(계획자)
